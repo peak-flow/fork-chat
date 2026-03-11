@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Topic-Branching Mini Rooms v3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --font-body: 'DM Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', 'SF Mono', Consolas, monospace;
+    --bg: #f5f3f0;
+    --surface: #ffffff;
+    --surface2: #eeebe6;
+    --border: rgba(0,0,0,0.08);
+    --border-bright: rgba(0,0,0,0.15);
+    --text: #1e1b16;
+    --text-dim: #7a7062;
+    --accent: #1e3a5f;
+    --accent-dim: rgba(30,58,95,0.08);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141210;
+      --surface: #1c1a17;
+      --surface2: #242120;
+      --border: rgba(255,255,255,0.07);
+      --border-bright: rgba(255,255,255,0.14);
+      --text: #ede5d8;
+      --text-dim: #9a8e7f;
+      --accent: #7eb8e6;
+      --accent-dim: rgba(126,184,230,0.1);
+    }
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: var(--font-body);
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ===== ROW CONTAINER ===== */
+  #room-stack {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px;
+    overflow: hidden;
+  }
+
+  .room-row {
+    display: flex;
+    gap: 4px;
+    overflow: hidden;
+    transition: flex 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* Row sizing states */
+  .room-row.row-full { flex: 1 1 0; min-height: 120px; }
+  .room-row.row-mid  { flex: 0.4 0 0; min-height: 64px; }
+  .room-row.row-slim { flex: 0 0 42px; min-height: 42px; }
+
+  /* ===== MINI ROOM ===== */
+  .mini-room {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: roomIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) both;
+    min-height: 0;
+    min-width: 0;
+    flex: 1 1 0;
+    transition: border-color 0.2s;
+  }
+  .mini-room:hover { border-color: var(--border-bright); }
+
+  /* Slim rooms become horizontal bars */
+  .row-slim .mini-room {
+    border-radius: 6px;
+    cursor: pointer;
+    flex-direction: row;
+    align-items: center;
+  }
+  .row-slim .mini-room:hover { background: var(--surface2); }
+
+  /* Mid rooms show header + truncated chat, no input */
+  .row-mid .mini-room { border-radius: 8px; cursor: pointer; }
+  .row-mid .mini-room:hover { background: var(--surface2); }
+
+  @keyframes roomIn {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  .room-header {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    gap: 8px;
+    min-height: 38px;
+  }
+
+  /* Slim: no border-bottom, tighter padding */
+  .row-slim .room-header {
+    border-bottom: none;
+    padding: 4px 12px;
+    min-height: unset;
+    flex: 1;
+  }
+
+  .room-title-area {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+  }
+  .room-color-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .row-slim .room-color-dot { width: 6px; height: 6px; }
+
+  .room-title {
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .row-slim .room-title { font-size: 12px; font-weight: 600; }
+
+  .room-meta {
+    font-size: 10px;
+    color: var(--text-dim);
+    font-family: var(--font-mono);
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .room-unread {
+    background: #be123c;
+    color: white;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 8px;
+    min-width: 16px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+
+  .room-actions {
+    display: flex;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+  .row-slim .room-actions { gap: 0; }
+
+  .room-btn {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-size: 14px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    line-height: 1;
+  }
+  .room-btn:hover { background: var(--surface2); color: var(--text); }
+  .row-slim .room-btn { font-size: 12px; padding: 2px 4px; }
+
+  /* ===== CHAT AREA ===== */
+  .chat-history {
+    flex: 1;
+    padding: 8px 12px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+  }
+
+  /* Hide chat in slim rows */
+  .row-slim .chat-history { display: none; }
+
+  /* Mid rows: show limited chat */
+  .row-mid .chat-history {
+    padding: 4px 12px;
+    gap: 4px;
+  }
+
+  .msg {
+    max-width: 85%;
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .msg.user { background: var(--surface2); align-self: flex-start; }
+  .msg.ai { background: var(--accent-dim); border-left: 2px solid var(--accent); align-self: flex-start; }
+  .msg .sender {
+    font-size: 10px;
+    font-weight: 700;
+    font-family: var(--font-mono);
+    margin-bottom: 1px;
+    display: block;
+    color: var(--text-dim);
+  }
+
+  .row-mid .msg {
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 6px;
+  }
+  .row-mid .msg .sender { font-size: 9px; }
+
+  /* Slim row: preview snippet inline */
+  .room-preview {
+    display: none;
+    font-size: 11px;
+    color: var(--text-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-left: 4px;
+    flex: 1;
+    min-width: 0;
+  }
+  .row-slim .room-preview { display: block; }
+
+  /* ===== INPUT ===== */
+  .room-input {
+    padding: 6px 8px;
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .room-input input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-family: var(--font-body);
+    color: var(--text);
+    outline: none;
+  }
+  .room-input input:focus { border-color: var(--border-bright); }
+  .room-input input::placeholder { color: var(--text-dim); }
+
+  /* Hide input in non-full rows */
+  .row-slim .room-input { display: none; }
+  .row-mid .room-input { display: none; }
+
+  /* ===== CONTROLS ===== */
+  #controls {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--text);
+    padding: 8px 16px;
+    border-radius: 32px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+    z-index: 100;
+  }
+  #controls button {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 6px 14px;
+    border-radius: 16px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    font-family: var(--font-body);
+    white-space: nowrap;
+  }
+  #controls button:hover { filter: brightness(1.1); }
+  #room-count {
+    color: var(--bg);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div id="room-stack"></div>
+
+<div id="controls">
+  <span id="room-count">1 room</span>
+  <button onclick="addRandomRoom()">+ New Topic</button>
+  <button onclick="simulateBurst()">Burst +3</button>
+  <button onclick="setCols(prompt('Rooms per row?', roomsPerRow) || roomsPerRow)">Per Row: <span id="cols-label">2</span></button>
+</div>
+
+<script>
+const stack = document.getElementById('room-stack');
+const roomCountEl = document.getElementById('room-count');
+const colsLabel = document.getElementById('cols-label');
+
+let rooms = [];
+let roomsPerRow = 2;
+
+const COLORS = [
+  '#1e3a5f', '#0f766e', '#b45309', '#4d7c0f', '#9f1239',
+  '#7c3aed', '#0369a1', '#b91c1c', '#4338ca', '#047857',
+  '#a16207', '#6d28d9', '#be185d', '#166534', '#9a3412'
+];
+
+const TOPICS = [
+  { title: 'API Design', msgs: [
+    { sender: 'Alex', text: 'REST or GraphQL for the public API?', type: 'user' },
+    { sender: 'AI', text: 'GraphQL gives clients control over payloads. REST is simpler to cache. Depends on your client diversity.', type: 'ai' }
+  ]},
+  { title: 'Database Choice', msgs: [
+    { sender: 'Sam', text: 'Postgres vs MySQL for this project?', type: 'user' },
+    { sender: 'AI', text: 'Postgres has better JSON support and extensions. MySQL is simpler operationally.', type: 'ai' }
+  ]},
+  { title: 'Deployment', msgs: [
+    { sender: 'Sam', text: 'When do we deploy to staging?', type: 'user' },
+    { sender: 'AI', text: 'Friday looks good. CI pipeline needs the e2e tests green first.', type: 'ai' }
+  ]},
+  { title: 'Auth Strategy', msgs: [
+    { sender: 'Alex', text: 'JWT vs session cookies?', type: 'user' },
+    { sender: 'AI', text: 'JWTs for stateless APIs, sessions for SSR apps. Hybrid is common.', type: 'ai' }
+  ]},
+  { title: 'Testing Plan', msgs: [
+    { sender: 'Sam', text: 'How do we handle E2E tests?', type: 'user' },
+    { sender: 'AI', text: 'Playwright for E2E. Run on CI against staging. Keep unit tests fast and local.', type: 'ai' }
+  ]},
+  { title: 'Caching Layer', msgs: [
+    { sender: 'Alex', text: 'Do we need Redis?', type: 'user' },
+    { sender: 'AI', text: 'For session store and API response caching, yes. Overkill for a small app though.', type: 'ai' }
+  ]},
+  { title: 'Frontend Framework', msgs: [
+    { sender: 'Sam', text: 'React, Vue, or Svelte?', type: 'user' },
+    { sender: 'AI', text: 'React has the largest ecosystem. Svelte has the best DX. Vue is the middle ground.', type: 'ai' }
+  ]},
+  { title: 'Monitoring', msgs: [
+    { sender: 'Alex', text: 'What observability stack should we use?', type: 'user' },
+    { sender: 'AI', text: 'OpenTelemetry for traces, Grafana for dashboards, PagerDuty for alerts.', type: 'ai' }
+  ]},
+  { title: 'CI/CD Pipeline', msgs: [
+    { sender: 'Sam', text: 'GitHub Actions or Jenkins?', type: 'user' },
+    { sender: 'AI', text: 'GitHub Actions for simplicity. Jenkins if you need complex pipelines with custom plugins.', type: 'ai' }
+  ]},
+  { title: 'Mobile Strategy', msgs: [
+    { sender: 'Alex', text: 'Native vs React Native vs Flutter?', type: 'user' },
+    { sender: 'AI', text: 'React Native if your team knows JS. Flutter for pixel-perfect cross-platform. Native for performance.', type: 'ai' }
+  ]},
+  { title: 'Search Infrastructure', msgs: [
+    { sender: 'Sam', text: 'Elasticsearch or Meilisearch?', type: 'user' },
+    { sender: 'AI', text: 'Meilisearch for simpler use cases. Elasticsearch for scale and complex aggregations.', type: 'ai' }
+  ]},
+  { title: 'Security Review', msgs: [
+    { sender: 'Alex', text: 'What should our security checklist cover?', type: 'user' },
+    { sender: 'AI', text: 'OWASP top 10, dependency audit, CSP headers, rate limiting, input validation.', type: 'ai' }
+  ]}
+];
+
+let topicIndex = 0;
+
+/**
+ * Layout logic:
+ * - Rooms are grouped into rows of `roomsPerRow`
+ * - Bottom 2 rows get "row-full" (equal flex, full chat + input)
+ * - 3rd row from bottom gets "row-mid" (shorter, shows header + truncated chat)
+ * - 4th+ rows from bottom get "row-slim" (title bar only, ~42px)
+ */
+function getRowState(rowIndex, totalRows) {
+  const fromBottom = totalRows - 1 - rowIndex;
+  if (fromBottom <= 1) return 'row-full';
+  if (fromBottom === 2) return 'row-mid';
+  return 'row-slim';
+}
+
+function rebuildStack() {
+  // Group rooms into rows
+  const rows = [];
+  for (let i = 0; i < rooms.length; i += roomsPerRow) {
+    rows.push(rooms.slice(i, i + roomsPerRow));
+  }
+
+  stack.innerHTML = '';
+
+  rows.forEach((rowRooms, rowIdx) => {
+    const state = getRowState(rowIdx, rows.length);
+    const rowEl = document.createElement('div');
+    rowEl.className = `room-row ${state}`;
+
+    rowRooms.forEach(room => {
+      const el = createRoomEl(room, state);
+      rowEl.appendChild(el);
+    });
+
+    stack.appendChild(rowEl);
+  });
+
+  // Update counter
+  roomCountEl.textContent = `${rooms.length} room${rooms.length !== 1 ? 's' : ''} · ${Math.ceil(rooms.length / roomsPerRow)} row${Math.ceil(rooms.length / roomsPerRow) !== 1 ? 's' : ''}`;
+}
+
+function createRoomEl(room, state) {
+  const el = document.createElement('div');
+  el.className = 'mini-room';
+  el.id = `room-${room.id}`;
+
+  const lastMsg = room.data.msgs[room.data.msgs.length - 1];
+  const previewText = lastMsg ? `${lastMsg.sender}: ${lastMsg.text.slice(0, 50)}` : '';
+
+  el.innerHTML = `
+    <div class="room-header">
+      <div class="room-title-area">
+        <div class="room-color-dot" style="background:${room.color}"></div>
+        <div class="room-title">${room.data.title}</div>
+        <span class="room-preview">${previewText}</span>
+      </div>
+      ${room.unread ? `<span class="room-unread">${room.unread}</span>` : ''}
+      <span class="room-meta">${room.data.msgs.length} msg</span>
+      <div class="room-actions">
+        <button class="room-btn" title="Close" onclick="event.stopPropagation(); removeRoom('${room.id}')">×</button>
+      </div>
+    </div>
+    <div class="chat-history" id="history-${room.id}">
+      ${room.data.msgs.map(m => `
+        <div class="msg ${m.type}">
+          <span class="sender">${m.sender}</span>
+          ${m.text}
+        </div>
+      `).join('')}
+    </div>
+    <div class="room-input">
+      <input type="text" placeholder="Reply to ${room.data.title}..." onkeydown="handleInput(event, '${room.id}')">
+    </div>
+  `;
+
+  // Click on slim/mid rows to promote to bottom
+  if (state === 'row-slim' || state === 'row-mid') {
+    el.addEventListener('click', () => promoteRoom(room.id));
+  }
+
+  return el;
+}
+
+function addRoom(topicData) {
+  const id = 'r-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+  const color = COLORS[rooms.length % COLORS.length];
+  const room = { id, data: topicData, color, unread: 0 };
+  rooms.push(room);
+  rebuildStack();
+
+  // Scroll newest room into view & auto-scroll chat
+  requestAnimationFrame(() => {
+    const el = document.getElementById(`room-${id}`);
+    if (el) {
+      const hist = el.querySelector('.chat-history');
+      if (hist) hist.scrollTop = hist.scrollHeight;
+    }
+  });
+}
+
+function addRandomRoom() {
+  const topic = TOPICS[topicIndex % TOPICS.length];
+  topicIndex++;
+  addRoom({ ...topic, msgs: [...topic.msgs] });
+}
+
+function simulateBurst() {
+  for (let i = 0; i < 3; i++) {
+    setTimeout(() => addRandomRoom(), i * 200);
+  }
+}
+
+function removeRoom(id) {
+  rooms = rooms.filter(r => r.id !== id);
+  rebuildStack();
+}
+
+function promoteRoom(id) {
+  // Move clicked room to the end (bottom row)
+  const idx = rooms.findIndex(r => r.id === id);
+  if (idx === -1) return;
+  const [room] = rooms.splice(idx, 1);
+  room.unread = 0;
+  rooms.push(room);
+  rebuildStack();
+}
+
+function handleInput(e, id) {
+  if (e.key !== 'Enter' || !e.target.value.trim()) return;
+  const text = e.target.value.trim();
+  e.target.value = '';
+  const room = rooms.find(r => r.id === id);
+  if (!room) return;
+
+  // Add user message
+  room.data.msgs.push({ sender: 'You', text, type: 'user' });
+
+  // Fake AI reply after delay
+  setTimeout(() => {
+    room.data.msgs.push({
+      sender: 'AI',
+      text: `That's a great point about "${text.slice(0, 30)}..." — let me think about that.`,
+      type: 'ai'
+    });
+    rebuildStack();
+    requestAnimationFrame(() => {
+      const hist = document.getElementById(`history-${id}`);
+      if (hist) hist.scrollTop = hist.scrollHeight;
+    });
+  }, 600);
+
+  rebuildStack();
+  requestAnimationFrame(() => {
+    const hist = document.getElementById(`history-${id}`);
+    if (hist) hist.scrollTop = hist.scrollHeight;
+    // Re-focus the input
+    const input = document.querySelector(`#room-${id} .room-input input`);
+    if (input) input.focus();
+  });
+}
+
+function setCols(val) {
+  const n = parseInt(val);
+  if (isNaN(n) || n < 1 || n > 6) return;
+  roomsPerRow = n;
+  colsLabel.textContent = n;
+  rebuildStack();
+}
+
+// Start with one room
+addRoom({ title: 'General Discussion', msgs: [
+  { sender: 'Alex', text: 'Should we use REST or GraphQL for the API?', type: 'user' },
+  { sender: 'AI', text: 'GraphQL gives clients fine-grained control. REST is simpler to cache. What are your client types?', type: 'ai' },
+  { sender: 'Sam', text: 'When do we deploy to staging?', type: 'user' },
+  { sender: 'AI', text: 'That\'s a separate track — I\'d suggest we split that into its own room.', type: 'ai' }
+]});
+</script>
+</body>
+</html>

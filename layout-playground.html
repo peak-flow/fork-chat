@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini Rooms Layout Playground</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --ui-bg: #1a1a1e;
+    --ui-surface: #222226;
+    --ui-surface2: #2a2a2f;
+    --ui-border: rgba(255,255,255,0.08);
+    --ui-text: #e4e4e8;
+    --ui-dim: #8a8a94;
+    --ui-accent: #d4a73a;
+    --ui-accent-dim: rgba(212,167,58,0.15);
+    --mono: 'SF Mono', 'Cascadia Code', 'Consolas', monospace;
+    --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+
+    /* Room theme (inside preview) */
+    --room-bg: #f5f3f0;
+    --room-surface: #ffffff;
+    --room-surface2: #eeebe6;
+    --room-border: rgba(0,0,0,0.08);
+    --room-text: #1e1b16;
+    --room-dim: #7a7062;
+  }
+
+  body {
+    font-family: var(--sans);
+    background: var(--ui-bg);
+    color: var(--ui-text);
+    height: 100vh;
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    grid-template-rows: 1fr auto;
+    overflow: hidden;
+  }
+
+  /* ===== CONTROLS PANEL ===== */
+  .controls {
+    grid-row: 1 / 3;
+    background: var(--ui-surface);
+    border-right: 1px solid var(--ui-border);
+    overflow-y: auto;
+    padding: 16px;
+  }
+  .controls h1 {
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .controls .subtitle {
+    font-size: 11px;
+    color: var(--ui-dim);
+    margin-bottom: 20px;
+  }
+
+  .ctrl-group {
+    margin-bottom: 20px;
+  }
+  .ctrl-group-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--ui-accent);
+    margin-bottom: 10px;
+  }
+
+  /* Layout selector cards */
+  .layout-options {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .layout-opt {
+    background: var(--ui-surface2);
+    border: 1px solid var(--ui-border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .layout-opt:hover { border-color: rgba(255,255,255,0.15); }
+  .layout-opt.active {
+    border-color: var(--ui-accent);
+    background: var(--ui-accent-dim);
+  }
+  .layout-opt .icon {
+    width: 36px;
+    height: 28px;
+    border: 1px solid var(--ui-border);
+    border-radius: 4px;
+    display: grid;
+    gap: 1px;
+    padding: 2px;
+    flex-shrink: 0;
+    background: var(--ui-bg);
+  }
+  .layout-opt .icon div {
+    background: var(--ui-dim);
+    border-radius: 1px;
+    opacity: 0.4;
+  }
+  .layout-opt.active .icon div { background: var(--ui-accent); opacity: 0.7; }
+
+  .icon-tabs { grid-template-columns: 1fr 1fr 1fr; grid-template-rows: 6px 1fr; }
+  .icon-tabs .tab-bar { grid-column: 1/-1; background: var(--ui-dim); opacity: 0.3; border-radius: 1px; }
+
+  .icon-grid { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+  .icon-split { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
+  .icon-focus { grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; }
+  .icon-focus div:first-child { grid-row: 1/3; }
+  .icon-stack { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr 1fr; }
+  .icon-carousel { grid-template-columns: 8px 1fr 8px; grid-template-rows: 1fr; }
+
+  .layout-opt .info { min-width: 0; }
+  .layout-opt .name { font-size: 13px; font-weight: 600; }
+  .layout-opt .desc { font-size: 10px; color: var(--ui-dim); margin-top: 1px; }
+
+  /* Sliders & toggles */
+  .ctrl-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .ctrl-label {
+    font-size: 12px;
+    color: var(--ui-dim);
+  }
+  .ctrl-value {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ui-accent);
+    min-width: 28px;
+    text-align: right;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--ui-accent);
+    margin-top: 4px;
+  }
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .toggle {
+    width: 36px;
+    height: 20px;
+    border-radius: 10px;
+    background: var(--ui-surface2);
+    border: 1px solid var(--ui-border);
+    cursor: pointer;
+    position: relative;
+    transition: all 0.2s;
+  }
+  .toggle.on { background: var(--ui-accent); border-color: var(--ui-accent); }
+  .toggle::after {
+    content: '';
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: white;
+    top: 2px;
+    left: 2px;
+    transition: transform 0.2s;
+  }
+  .toggle.on::after { transform: translateX(16px); }
+
+  select {
+    background: var(--ui-surface2);
+    border: 1px solid var(--ui-border);
+    color: var(--ui-text);
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-family: var(--sans);
+  }
+
+  /* Presets */
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 16px;
+  }
+  .preset-btn {
+    background: var(--ui-surface2);
+    border: 1px solid var(--ui-border);
+    color: var(--ui-text);
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 11px;
+    cursor: pointer;
+    font-family: var(--sans);
+    transition: all 0.15s;
+  }
+  .preset-btn:hover { border-color: var(--ui-accent); color: var(--ui-accent); }
+
+  /* ===== PREVIEW ===== */
+  .preview-area {
+    background: var(--ui-bg);
+    overflow: hidden;
+    display: flex;
+    align-items: stretch;
+    justify-content: stretch;
+    padding: 12px;
+  }
+
+  #preview {
+    flex: 1;
+    background: var(--room-bg);
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+
+  /* ===== Tab bar ===== */
+  .tab-bar {
+    display: flex;
+    background: var(--room-surface);
+    border-bottom: 1px solid var(--room-border);
+    overflow-x: auto;
+    flex-shrink: 0;
+  }
+  .tab-bar::-webkit-scrollbar { height: 0; }
+  .tab {
+    padding: 10px 18px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    border-bottom: 2px solid transparent;
+    color: var(--room-dim);
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+  }
+  .tab:hover { color: var(--room-text); background: var(--room-surface2); }
+  .tab.active { color: var(--room-text); border-bottom-color: #1e3a5f; }
+  .tab .tab-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .tab .tab-badge {
+    background: #be123c;
+    color: white;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 0 5px;
+    border-radius: 8px;
+    min-width: 14px;
+    text-align: center;
+    line-height: 16px;
+  }
+
+  /* ===== Room grid ===== */
+  .room-grid {
+    flex: 1;
+    display: grid;
+    gap: 8px;
+    padding: 8px;
+    overflow: hidden;
+  }
+
+  /* ===== Focus layout ===== */
+  .focus-layout {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 260px;
+    gap: 8px;
+    padding: 8px;
+    overflow: hidden;
+  }
+  .focus-main { min-height: 0; }
+  .focus-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    min-height: 0;
+  }
+  .focus-sidebar .mini-room { min-height: 140px; }
+
+  /* ===== Stack layout ===== */
+  .stack-layout {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    overflow-y: auto;
+    padding: 0;
+  }
+  .stack-room {
+    border-bottom: 1px solid var(--room-border);
+  }
+  .stack-room-header {
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    background: var(--room-surface);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .stack-room-header:hover { background: var(--room-surface2); }
+  .stack-room-header .arrow {
+    transition: transform 0.2s;
+    font-size: 10px;
+    color: var(--room-dim);
+  }
+  .stack-room.expanded .arrow { transform: rotate(90deg); }
+  .stack-room-body {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.3s ease;
+    background: var(--room-surface);
+  }
+  .stack-room.expanded .stack-room-body {
+    max-height: 400px;
+  }
+
+  /* ===== Carousel layout ===== */
+  .carousel-layout {
+    flex: 1;
+    display: flex;
+    align-items: stretch;
+    padding: 8px;
+    gap: 8px;
+    overflow: hidden;
+  }
+  .carousel-nav {
+    width: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    border-radius: 8px;
+    background: var(--room-surface);
+    border: 1px solid var(--room-border);
+    font-size: 18px;
+    color: var(--room-dim);
+    flex-shrink: 0;
+    user-select: none;
+  }
+  .carousel-nav:hover { background: var(--room-surface2); color: var(--room-text); }
+  .carousel-track {
+    flex: 1;
+    display: flex;
+    gap: 8px;
+    overflow: hidden;
+  }
+  .carousel-track .mini-room { min-width: 100%; flex-shrink: 0; }
+
+  /* ===== Mini room (shared) ===== */
+  .mini-room {
+    background: var(--room-surface);
+    border: 1px solid var(--room-border);
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 0;
+    min-width: 0;
+  }
+  .room-hdr {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--room-border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .room-hdr .r-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .room-hdr .r-title {
+    font-size: 12px;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--room-text);
+  }
+  .room-msgs {
+    flex: 1;
+    padding: 8px 10px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+  }
+  .rm {
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 11px;
+    line-height: 1.5;
+    max-width: 85%;
+    color: var(--room-text);
+  }
+  .rm.user { background: var(--room-surface2); }
+  .rm.ai { background: rgba(30,58,95,0.06); border-left: 2px solid #1e3a5f; }
+  .rm .sender {
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--room-dim);
+    display: block;
+    margin-bottom: 1px;
+  }
+  .room-inp {
+    padding: 6px 8px;
+    border-top: 1px solid var(--room-border);
+    flex-shrink: 0;
+  }
+  .room-inp input {
+    width: 100%;
+    background: var(--room-surface2);
+    border: 1px solid var(--room-border);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 11px;
+    color: var(--room-text);
+    font-family: var(--sans);
+  }
+
+  /* ===== PROMPT OUTPUT ===== */
+  .prompt-bar {
+    background: var(--ui-surface);
+    border-top: 1px solid var(--ui-border);
+    padding: 12px 16px;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  #prompt-output {
+    flex: 1;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--ui-dim);
+    max-height: 80px;
+    overflow-y: auto;
+  }
+  #prompt-output strong { color: var(--ui-text); }
+  .copy-btn {
+    background: var(--ui-accent);
+    color: #1a1a1e;
+    border: none;
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: var(--sans);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .copy-btn:hover { filter: brightness(1.1); }
+</style>
+</head>
+<body>
+
+<!-- CONTROLS -->
+<div class="controls">
+  <h1>Mini Rooms Layout</h1>
+  <p class="subtitle">Explore layout patterns for topic-branching chat</p>
+
+  <div class="ctrl-group">
+    <div class="ctrl-group-title">Presets</div>
+    <div class="presets">
+      <button class="preset-btn" onclick="applyPreset('slack')">Slack-like</button>
+      <button class="preset-btn" onclick="applyPreset('dashboard')">Dashboard</button>
+      <button class="preset-btn" onclick="applyPreset('focused')">Focus Mode</button>
+      <button class="preset-btn" onclick="applyPreset('mobile')">Mobile</button>
+      <button class="preset-btn" onclick="applyPreset('poweruser')">Power User</button>
+    </div>
+  </div>
+
+  <div class="ctrl-group">
+    <div class="ctrl-group-title">Layout Pattern</div>
+    <div class="layout-options" id="layout-options">
+
+      <div class="layout-opt active" data-layout="tabs" onclick="setLayout('tabs')">
+        <div class="icon icon-tabs"><div class="tab-bar"></div><div></div><div></div><div></div></div>
+        <div class="info"><div class="name">Tabs</div><div class="desc">Topic tabs on top, one room at a time</div></div>
+      </div>
+
+      <div class="layout-opt" data-layout="grid" onclick="setLayout('grid')">
+        <div class="icon icon-grid"><div></div><div></div><div></div><div></div></div>
+        <div class="info"><div class="name">Grid</div><div class="desc">All rooms visible, auto-sized</div></div>
+      </div>
+
+      <div class="layout-opt" data-layout="split" onclick="setLayout('split')">
+        <div class="icon icon-split"><div></div><div></div></div>
+        <div class="info"><div class="name">Split</div><div class="desc">Two rooms side by side</div></div>
+      </div>
+
+      <div class="layout-opt" data-layout="focus" onclick="setLayout('focus')">
+        <div class="icon icon-focus"><div></div><div></div><div></div></div>
+        <div class="info"><div class="name">Focus + Sidebar</div><div class="desc">One main room, others stacked on side</div></div>
+      </div>
+
+      <div class="layout-opt" data-layout="stack" onclick="setLayout('stack')">
+        <div class="icon icon-stack"><div></div><div></div><div></div></div>
+        <div class="info"><div class="name">Accordion</div><div class="desc">Vertically stacked, expand/collapse</div></div>
+      </div>
+
+      <div class="layout-opt" data-layout="carousel" onclick="setLayout('carousel')">
+        <div class="icon icon-carousel"><div></div><div></div><div></div></div>
+        <div class="info"><div class="name">Carousel</div><div class="desc">Swipe between rooms with nav arrows</div></div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="ctrl-group">
+    <div class="ctrl-group-title">Room Count</div>
+    <div class="ctrl-row">
+      <span class="ctrl-label">Rooms</span>
+      <span class="ctrl-value" id="count-val">4</span>
+    </div>
+    <input type="range" min="2" max="10" value="4" id="room-count" oninput="state.roomCount=+this.value;document.getElementById('count-val').textContent=this.value;render()">
+  </div>
+
+  <div class="ctrl-group">
+    <div class="ctrl-group-title">Appearance</div>
+    <div class="ctrl-row">
+      <span class="ctrl-label">Room Gap</span>
+      <span class="ctrl-value" id="gap-val">8</span>
+    </div>
+    <input type="range" min="0" max="20" value="8" id="room-gap" oninput="state.gap=+this.value;document.getElementById('gap-val').textContent=this.value;render()">
+
+    <div class="ctrl-row" style="margin-top:8px">
+      <span class="ctrl-label">Border Radius</span>
+      <span class="ctrl-value" id="radius-val">10</span>
+    </div>
+    <input type="range" min="0" max="24" value="10" id="room-radius" oninput="state.radius=+this.value;document.getElementById('radius-val').textContent=this.value;render()">
+
+    <div class="toggle-row" style="margin-top:10px">
+      <span class="ctrl-label">Show room headers</span>
+      <div class="toggle on" id="toggle-headers" onclick="toggleBool('showHeaders',this)"></div>
+    </div>
+    <div class="toggle-row">
+      <span class="ctrl-label">Show input fields</span>
+      <div class="toggle on" id="toggle-inputs" onclick="toggleBool('showInputs',this)"></div>
+    </div>
+    <div class="toggle-row">
+      <span class="ctrl-label">Show tab badges</span>
+      <div class="toggle on" id="toggle-badges" onclick="toggleBool('showBadges',this)"></div>
+    </div>
+    <div class="toggle-row">
+      <span class="ctrl-label">Colored tab dots</span>
+      <div class="toggle on" id="toggle-dots" onclick="toggleBool('showDots',this)"></div>
+    </div>
+  </div>
+
+  <div class="ctrl-group">
+    <div class="ctrl-group-title">Tab Style (tabs layout)</div>
+    <div class="ctrl-row">
+      <span class="ctrl-label">Tab style</span>
+      <select id="tab-style" onchange="state.tabStyle=this.value;render()">
+        <option value="underline">Underline</option>
+        <option value="pill">Pill</option>
+        <option value="boxed">Boxed</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<!-- PREVIEW -->
+<div class="preview-area">
+  <div id="preview"></div>
+</div>
+
+<!-- PROMPT -->
+<div class="prompt-bar">
+  <div id="prompt-output"></div>
+  <button class="copy-btn" onclick="copyPrompt()">Copy Prompt</button>
+</div>
+
+<script>
+const COLORS = ['#1e3a5f','#0f766e','#b45309','#4d7c0f','#9f1239','#7c3aed','#0369a1','#b91c1c','#4338ca','#047857'];
+
+const ROOMS = [
+  { title:'General Discussion', color:COLORS[0], msgs:[
+    {s:'Alex',t:'Should we use REST or GraphQL?',type:'user'},
+    {s:'AI',t:'GraphQL gives clients control over payloads. REST is simpler to cache.',type:'ai'},
+    {s:'Sam',t:'When do we deploy to staging?',type:'user'},
+    {s:'AI',t:'That\'s a separate topic — I\'d suggest we branch it.',type:'ai'}
+  ], badge:0},
+  { title:'API Design', color:COLORS[1], msgs:[
+    {s:'Alex',t:'REST or GraphQL for the public API?',type:'user'},
+    {s:'AI',t:'GraphQL lets mobile clients request exactly what they need.',type:'ai'}
+  ], badge:2},
+  { title:'Database Choice', color:COLORS[2], msgs:[
+    {s:'Sam',t:'Postgres vs MySQL for this project?',type:'user'},
+    {s:'AI',t:'Postgres has better JSON support and extensions.',type:'ai'}
+  ], badge:0},
+  { title:'Deployment', color:COLORS[3], msgs:[
+    {s:'Sam',t:'When do we deploy to staging?',type:'user'},
+    {s:'AI',t:'Friday looks good. CI pipeline needs e2e tests green first.',type:'ai'}
+  ], badge:5},
+  { title:'Auth Strategy', color:COLORS[4], msgs:[
+    {s:'Alex',t:'JWT vs session cookies?',type:'user'},
+    {s:'AI',t:'JWTs for stateless APIs, sessions for SSR. Hybrid is common.',type:'ai'}
+  ], badge:1},
+  { title:'Testing Plan', color:COLORS[5], msgs:[
+    {s:'Sam',t:'How do we handle E2E tests?',type:'user'},
+    {s:'AI',t:'Playwright for E2E, Vitest for unit. Run on CI.',type:'ai'}
+  ], badge:0},
+  { title:'Caching Layer', color:COLORS[6], msgs:[
+    {s:'Alex',t:'Do we need Redis?',type:'user'},
+    {s:'AI',t:'For session store and API caching, yes.',type:'ai'}
+  ], badge:3},
+  { title:'Frontend', color:COLORS[7], msgs:[
+    {s:'Sam',t:'React, Vue, or Svelte?',type:'user'},
+    {s:'AI',t:'React has the ecosystem. Svelte has the DX.',type:'ai'}
+  ], badge:0},
+  { title:'Monitoring', color:COLORS[8], msgs:[
+    {s:'Alex',t:'What observability stack?',type:'user'},
+    {s:'AI',t:'OpenTelemetry + Grafana + PagerDuty.',type:'ai'}
+  ], badge:2},
+  { title:'CI/CD', color:COLORS[9], msgs:[
+    {s:'Sam',t:'GitHub Actions or Jenkins?',type:'user'},
+    {s:'AI',t:'GH Actions for simplicity. Jenkins for complex pipelines.',type:'ai'}
+  ], badge:0},
+];
+
+const DEFAULTS = { layout:'tabs', roomCount:4, gap:8, radius:10, showHeaders:true, showInputs:true, showBadges:true, showDots:true, tabStyle:'underline', activeTab:0, carouselIdx:0 };
+const state = {...DEFAULTS};
+
+function toggleBool(key, el) {
+  state[key] = !state[key];
+  el.classList.toggle('on', state[key]);
+  render();
+}
+
+function setLayout(l) {
+  state.layout = l;
+  state.activeTab = 0;
+  state.carouselIdx = 0;
+  document.querySelectorAll('.layout-opt').forEach(o => o.classList.toggle('active', o.dataset.layout === l));
+  render();
+}
+
+function applyPreset(name) {
+  const P = {
+    slack:      { layout:'tabs', roomCount:6, gap:0, radius:0, showHeaders:false, showInputs:true, showBadges:true, showDots:true, tabStyle:'underline' },
+    dashboard:  { layout:'grid', roomCount:6, gap:10, radius:12, showHeaders:true, showInputs:true, showBadges:true, showDots:true, tabStyle:'underline' },
+    focused:    { layout:'focus', roomCount:5, gap:8, radius:10, showHeaders:true, showInputs:true, showBadges:true, showDots:true, tabStyle:'underline' },
+    mobile:     { layout:'carousel', roomCount:4, gap:8, radius:14, showHeaders:true, showInputs:true, showBadges:true, showDots:true, tabStyle:'pill' },
+    poweruser:  { layout:'split', roomCount:4, gap:4, radius:6, showHeaders:true, showInputs:true, showBadges:false, showDots:false, tabStyle:'boxed' },
+  };
+  Object.assign(state, P[name]);
+  syncControls();
+  render();
+}
+
+function syncControls() {
+  document.getElementById('room-count').value = state.roomCount;
+  document.getElementById('count-val').textContent = state.roomCount;
+  document.getElementById('room-gap').value = state.gap;
+  document.getElementById('gap-val').textContent = state.gap;
+  document.getElementById('room-radius').value = state.radius;
+  document.getElementById('radius-val').textContent = state.radius;
+  document.getElementById('tab-style').value = state.tabStyle;
+  document.getElementById('toggle-headers').classList.toggle('on', state.showHeaders);
+  document.getElementById('toggle-inputs').classList.toggle('on', state.showInputs);
+  document.getElementById('toggle-badges').classList.toggle('on', state.showBadges);
+  document.getElementById('toggle-dots').classList.toggle('on', state.showDots);
+  document.querySelectorAll('.layout-opt').forEach(o => o.classList.toggle('active', o.dataset.layout === state.layout));
+}
+
+function roomHTML(room, idx) {
+  const r = state.radius;
+  const hdr = state.showHeaders ? `
+    <div class="room-hdr">
+      ${state.showDots ? `<div class="r-dot" style="background:${room.color}"></div>` : ''}
+      <div class="r-title">${room.title}</div>
+    </div>` : '';
+  const inp = state.showInputs ? `
+    <div class="room-inp"><input type="text" placeholder="Reply to ${room.title}..."></div>` : '';
+  return `
+    <div class="mini-room" style="border-radius:${r}px">
+      ${hdr}
+      <div class="room-msgs">
+        ${room.msgs.map(m => `<div class="rm ${m.type}"><span class="sender">${m.s}</span>${m.t}</div>`).join('')}
+      </div>
+      ${inp}
+    </div>`;
+}
+
+function getGridLayout(n) {
+  if (n<=1) return {c:1,r:1};
+  if (n===2) return {c:2,r:1};
+  if (n<=4) return {c:2,r:2};
+  if (n<=6) return {c:3,r:2};
+  if (n<=9) return {c:3,r:3};
+  const c=Math.ceil(Math.sqrt(n));
+  return {c, r:Math.ceil(n/c)};
+}
+
+function render() {
+  const preview = document.getElementById('preview');
+  const rooms = ROOMS.slice(0, state.roomCount);
+  let html = '';
+
+  if (state.layout === 'tabs') {
+    // Tab bar styles
+    let tabExtra = '';
+    if (state.tabStyle === 'pill') tabExtra = 'border-bottom:none;border-radius:12px;margin:2px;';
+    if (state.tabStyle === 'boxed') tabExtra = 'border:1px solid var(--room-border);border-bottom:none;border-radius:6px 6px 0 0;margin-right:-1px;';
+
+    html = `<div class="tab-bar">`;
+    rooms.forEach((room, i) => {
+      const active = i === state.activeTab;
+      let cls = 'tab' + (active ? ' active' : '');
+      let style = '';
+      if (state.tabStyle === 'pill' && active) style = 'background:var(--room-surface2);border-radius:12px;border-bottom:none;';
+      if (state.tabStyle === 'boxed' && active) style = 'border:1px solid var(--room-border);border-bottom:1px solid var(--room-surface);border-radius:6px 6px 0 0;margin-bottom:-1px;';
+      if (state.tabStyle === 'boxed' && !active) style = 'border:1px solid transparent;border-radius:6px 6px 0 0;';
+      html += `<div class="${cls}" style="${style}" onclick="state.activeTab=${i};render()">`;
+      if (state.showDots) html += `<div class="tab-dot" style="background:${room.color}"></div>`;
+      html += room.title;
+      if (state.showBadges && room.badge > 0 && !active) html += `<div class="tab-badge">${room.badge}</div>`;
+      html += `</div>`;
+    });
+    html += `</div>`;
+    const activeRoom = rooms[state.activeTab] || rooms[0];
+    html += `<div style="flex:1;display:flex;flex-direction:column;padding:${state.gap}px;overflow:hidden;">`;
+    html += roomHTML(activeRoom, state.activeTab);
+    html += `</div>`;
+  }
+
+  else if (state.layout === 'grid') {
+    const {c,r} = getGridLayout(rooms.length);
+    html = `<div class="room-grid" style="grid-template-columns:repeat(${c},1fr);grid-template-rows:repeat(${r},1fr);gap:${state.gap}px;padding:${state.gap}px;">`;
+    rooms.forEach((room,i) => html += roomHTML(room,i));
+    html += `</div>`;
+  }
+
+  else if (state.layout === 'split') {
+    // Tab bar to pick which 2 rooms are shown
+    html = `<div class="tab-bar">`;
+    rooms.forEach((room,i) => {
+      const active = i === state.activeTab || i === ((state.activeTab+1) % rooms.length);
+      html += `<div class="tab${active?' active':''}" onclick="state.activeTab=${i};render()">`;
+      if (state.showDots) html += `<div class="tab-dot" style="background:${room.color}"></div>`;
+      html += room.title;
+      if (state.showBadges && room.badge>0 && !active) html += `<div class="tab-badge">${room.badge}</div>`;
+      html += `</div>`;
+    });
+    html += `</div>`;
+    const i1 = state.activeTab;
+    const i2 = (state.activeTab + 1) % rooms.length;
+    html += `<div style="flex:1;display:grid;grid-template-columns:1fr 1fr;gap:${state.gap}px;padding:${state.gap}px;overflow:hidden;">`;
+    html += roomHTML(rooms[i1], i1);
+    html += roomHTML(rooms[i2], i2);
+    html += `</div>`;
+  }
+
+  else if (state.layout === 'focus') {
+    html = `<div class="focus-layout" style="gap:${state.gap}px;padding:${state.gap}px;">`;
+    html += `<div class="focus-main">${roomHTML(rooms[state.activeTab] || rooms[0], state.activeTab)}</div>`;
+    html += `<div class="focus-sidebar">`;
+    rooms.forEach((room,i) => {
+      if (i === state.activeTab) return;
+      html += `<div onclick="state.activeTab=${i};render()" style="cursor:pointer">${roomHTML(room,i)}</div>`;
+    });
+    html += `</div></div>`;
+  }
+
+  else if (state.layout === 'stack') {
+    html = `<div class="stack-layout">`;
+    rooms.forEach((room,i) => {
+      const expanded = i === state.activeTab;
+      html += `<div class="stack-room${expanded?' expanded':''}">`;
+      html += `<div class="stack-room-header" onclick="state.activeTab=${expanded?-1:i};render()">`;
+      html += `<span class="arrow">&#9654;</span>`;
+      if (state.showDots) html += `<div class="r-dot" style="width:7px;height:7px;border-radius:50%;background:${room.color}"></div>`;
+      html += `${room.title}`;
+      if (state.showBadges && room.badge>0 && !expanded) html += `<span style="margin-left:auto;background:#be123c;color:white;font-size:9px;font-weight:700;padding:0 5px;border-radius:8px;">${room.badge}</span>`;
+      html += `</div>`;
+      html += `<div class="stack-room-body">`;
+      html += `<div style="padding:8px 10px;">`;
+      room.msgs.forEach(m => { html += `<div class="rm ${m.type}" style="margin-bottom:6px"><span class="sender">${m.s}</span>${m.t}</div>`; });
+      html += `</div>`;
+      if (state.showInputs) html += `<div class="room-inp"><input type="text" placeholder="Reply to ${room.title}..."></div>`;
+      html += `</div></div>`;
+    });
+    html += `</div>`;
+  }
+
+  else if (state.layout === 'carousel') {
+    const idx = Math.min(state.carouselIdx, rooms.length - 1);
+    html = `<div class="tab-bar">`;
+    rooms.forEach((room,i) => {
+      html += `<div class="tab${i===idx?' active':''}" onclick="state.carouselIdx=${i};render()">`;
+      if (state.showDots) html += `<div class="tab-dot" style="background:${room.color}"></div>`;
+      html += room.title;
+      if (state.showBadges && room.badge>0 && i!==idx) html += `<div class="tab-badge">${room.badge}</div>`;
+      html += `</div>`;
+    });
+    html += `</div>`;
+    html += `<div class="carousel-layout" style="gap:${state.gap}px;padding:${state.gap}px;">`;
+    html += `<div class="carousel-nav" onclick="state.carouselIdx=Math.max(0,state.carouselIdx-1);render()">&#8249;</div>`;
+    html += `<div style="flex:1;overflow:hidden;">${roomHTML(rooms[idx],idx)}</div>`;
+    html += `<div class="carousel-nav" onclick="state.carouselIdx=Math.min(${rooms.length-1},state.carouselIdx+1);render()">&#8250;</div>`;
+    html += `</div>`;
+  }
+
+  preview.innerHTML = html;
+
+  // Fix mini-room flex
+  preview.querySelectorAll('.mini-room').forEach(el => { el.style.flex = '1'; el.style.minHeight = '0'; });
+
+  updatePrompt();
+}
+
+function updatePrompt() {
+  const parts = [];
+  parts.push(`<strong>Layout: ${state.layout}</strong>`);
+
+  if (state.layout === 'tabs') parts.push(`tab style: ${state.tabStyle}`);
+  if (state.layout === 'grid') {
+    const {c,r} = getGridLayout(state.roomCount);
+    parts.push(`${c}×${r} grid`);
+  }
+  if (state.layout === 'split') parts.push('two rooms side by side with tab navigation');
+  if (state.layout === 'focus') parts.push('primary room with sidebar of other rooms');
+  if (state.layout === 'stack') parts.push('accordion-style vertical stack');
+  if (state.layout === 'carousel') parts.push('single room with left/right navigation');
+
+  parts.push(`${state.roomCount} rooms`);
+
+  if (state.gap !== DEFAULTS.gap) parts.push(`${state.gap}px gap between rooms`);
+  if (state.radius !== DEFAULTS.radius) parts.push(`${state.radius}px border radius`);
+  if (!state.showHeaders) parts.push('no room headers');
+  if (!state.showInputs) parts.push('no input fields');
+  if (!state.showBadges) parts.push('no notification badges');
+  if (!state.showDots) parts.push('no colored dots');
+
+  const prompt = `Build a multi-room AI chat interface using a ${state.layout} layout pattern. ${parts.join('. ')}. Each room is an independent chat with its own messages, input field, and topic title. The AI acts as room manager — detecting topic shifts and creating new rooms automatically. Rooms should be collapsible and show notification badges for unread messages.`;
+
+  document.getElementById('prompt-output').innerHTML = prompt;
+}
+
+function copyPrompt() {
+  const text = document.getElementById('prompt-output').textContent;
+  navigator.clipboard.writeText(text);
+  const btn = document.querySelector('.copy-btn');
+  btn.textContent = 'Copied!';
+  setTimeout(() => btn.textContent = 'Copy Prompt', 1500);
+}
+
+// Init
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Topic-Branching Mini Rooms — Rethinking Group AI Chat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --font-display: 'Instrument Serif', Georgia, serif;
+    --font-body: 'DM Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', 'SF Mono', Consolas, monospace;
+
+    --bg: #faf8f5;
+    --surface: #ffffff;
+    --surface2: #f3f0eb;
+    --surface-elevated: #fffcf7;
+    --border: rgba(0, 0, 0, 0.07);
+    --border-bright: rgba(0, 0, 0, 0.14);
+    --text: #1e1b16;
+    --text-dim: #7a7062;
+    --navy: #1e3a5f;
+    --navy-dim: rgba(30, 58, 95, 0.08);
+    --gold: #b8860b;
+    --gold-dim: rgba(184, 134, 11, 0.08);
+    --teal: #0f766e;
+    --teal-dim: rgba(15, 118, 110, 0.07);
+    --rose: #9f1239;
+    --rose-dim: rgba(159, 18, 57, 0.06);
+    --sage: #4d7c0f;
+    --sage-dim: rgba(77, 124, 15, 0.07);
+    --amber: #b45309;
+    --amber-dim: rgba(180, 83, 9, 0.07);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141210;
+      --surface: #1c1a17;
+      --surface2: #242120;
+      --surface-elevated: #2a2724;
+      --border: rgba(255, 255, 255, 0.06);
+      --border-bright: rgba(255, 255, 255, 0.12);
+      --text: #ede5d8;
+      --text-dim: #9a8e7f;
+      --navy: #7eb8e6;
+      --navy-dim: rgba(126, 184, 230, 0.1);
+      --gold: #e6b422;
+      --gold-dim: rgba(230, 180, 34, 0.1);
+      --teal: #5eead4;
+      --teal-dim: rgba(94, 234, 212, 0.08);
+      --rose: #fda4af;
+      --rose-dim: rgba(253, 164, 175, 0.08);
+      --sage: #bef264;
+      --sage-dim: rgba(190, 242, 100, 0.08);
+      --amber: #fbbf24;
+      --amber-dim: rgba(251, 191, 36, 0.08);
+    }
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    background-image:
+      radial-gradient(ellipse at 15% 0%, var(--gold-dim) 0%, transparent 50%),
+      radial-gradient(ellipse at 85% 100%, var(--navy-dim) 0%, transparent 40%);
+    color: var(--text);
+    font-family: var(--font-body);
+    min-height: 100vh;
+    padding: 48px 24px;
+    line-height: 1.6;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fadeScale {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  .anim {
+    animation: fadeUp 0.5s ease-out both;
+    animation-delay: calc(var(--i, 0) * 0.07s);
+  }
+  .anim-scale {
+    animation: fadeScale 0.4s ease-out both;
+    animation-delay: calc(var(--i, 0) * 0.07s);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-delay: 0ms !important;
+    }
+  }
+
+  .page { max-width: 960px; margin: 0 auto; }
+
+  /* ===== HERO ===== */
+  .hero { margin-bottom: 56px; }
+  .hero h1 {
+    font-family: var(--font-display);
+    font-size: clamp(36px, 5vw, 52px);
+    font-weight: 400;
+    letter-spacing: -0.5px;
+    line-height: 1.15;
+    color: var(--text);
+    margin-bottom: 16px;
+    text-wrap: balance;
+  }
+  .hero h1 em {
+    font-style: italic;
+    color: var(--gold);
+  }
+  .hero .lead {
+    font-size: 17px;
+    color: var(--text-dim);
+    max-width: 640px;
+    line-height: 1.7;
+  }
+  .hero .lead strong { color: var(--text); font-weight: 600; }
+  .hero-tag {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--gold);
+    background: var(--gold-dim);
+    padding: 4px 12px;
+    border-radius: 4px;
+    margin-bottom: 16px;
+  }
+
+  /* ===== SECTION LABELS ===== */
+  .section-label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-label .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  /* ===== PROBLEM SECTION ===== */
+  .problem-section { margin-bottom: 56px; }
+
+  .chat-comparison {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-top: 16px;
+  }
+
+  .chat-mock {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .chat-mock-header {
+    padding: 10px 16px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .chat-mock-body {
+    padding: 12px 16px;
+    font-size: 12px;
+    line-height: 1.8;
+  }
+  .msg {
+    padding: 5px 10px;
+    border-radius: 8px;
+    margin-bottom: 4px;
+    max-width: 85%;
+  }
+  .msg-user1 { background: var(--navy-dim); }
+  .msg-user2 { background: var(--teal-dim); margin-left: auto; }
+  .msg-ai { background: var(--gold-dim); border-left: 2px solid var(--gold); }
+  .msg-name {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    margin-bottom: 2px;
+  }
+  .msg-name.u1 { color: var(--navy); }
+  .msg-name.u2 { color: var(--teal); }
+  .msg-name.ai { color: var(--gold); }
+  .msg-text { color: var(--text-dim); font-size: 11px; }
+  .msg-topic-tag {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+  .tag-api { background: var(--navy-dim); color: var(--navy); }
+  .tag-db { background: var(--teal-dim); color: var(--teal); }
+  .tag-deploy { background: var(--amber-dim); color: var(--amber); }
+
+  .chat-mock--broken .chat-mock-header { color: var(--rose); }
+  .chat-mock--fixed .chat-mock-header { color: var(--sage); }
+
+  .verdict {
+    text-align: center;
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-style: italic;
+    color: var(--text-dim);
+    margin-top: 4px;
+  }
+
+  /* ===== INVERSION TABLE ===== */
+  .inversion-section { margin-bottom: 56px; }
+  .inversion-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--surface);
+  }
+  .inv-header {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  .inv-header:first-child { border-right: 1px solid var(--border); }
+  .inv-header.old { color: var(--rose); }
+  .inv-header.new { color: var(--sage); }
+  .inv-row {
+    display: contents;
+  }
+  .inv-cell {
+    padding: 10px 20px;
+    font-size: 13px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .inv-cell:nth-child(odd) {
+    border-right: 1px solid var(--border);
+    color: var(--text-dim);
+  }
+  .inv-cell:nth-child(even) {
+    color: var(--text);
+    font-weight: 500;
+  }
+  .inv-row:last-child .inv-cell { border-bottom: none; }
+  .inv-arrow {
+    color: var(--gold);
+    font-size: 14px;
+    margin-right: 8px;
+    flex-shrink: 0;
+  }
+
+  /* ===== CONCEPT SECTION ===== */
+  .concept-section { margin-bottom: 56px; }
+
+  .concept-flow {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin-top: 16px;
+  }
+
+  .flow-step {
+    display: grid;
+    grid-template-columns: 56px 1fr;
+    gap: 0;
+    min-height: 80px;
+  }
+
+  .flow-line {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+  }
+  .flow-num {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 600;
+    flex-shrink: 0;
+    z-index: 1;
+  }
+  .flow-connector {
+    width: 2px;
+    flex: 1;
+    background: var(--border-bright);
+  }
+  .flow-step:last-child .flow-connector { display: none; }
+
+  .flow-content {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin-bottom: 12px;
+  }
+  .flow-content h3 {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .flow-content p {
+    font-size: 13px;
+    color: var(--text-dim);
+    line-height: 1.6;
+  }
+
+  .step-navy .flow-num { background: var(--navy-dim); color: var(--navy); }
+  .step-gold .flow-num { background: var(--gold-dim); color: var(--gold); }
+  .step-teal .flow-num { background: var(--teal-dim); color: var(--teal); }
+  .step-sage .flow-num { background: var(--sage-dim); color: var(--sage); }
+  .step-amber .flow-num { background: var(--amber-dim); color: var(--amber); }
+
+  /* ===== LAYOUT SECTION ===== */
+  .layout-section { margin-bottom: 56px; }
+
+  .layout-mock {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.06);
+    margin-top: 16px;
+  }
+
+  .mock-index {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    background: var(--surface2);
+    overflow-x: auto;
+  }
+  .mock-topic-pill {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    padding: 4px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    white-space: nowrap;
+    cursor: default;
+    transition: all 0.2s;
+    position: relative;
+  }
+  .mock-topic-pill:hover {
+    border-color: var(--border-bright);
+  }
+  .mock-topic-pill.active {
+    border-color: var(--navy);
+    color: var(--navy);
+    background: var(--navy-dim);
+  }
+  .mock-topic-pill .badge {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--rose);
+    color: white;
+    font-size: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+  }
+
+  .mock-rooms {
+    padding: 16px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .mini-room-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    cursor: default;
+    transition: all 0.2s;
+  }
+  .mini-room-card:hover {
+    border-color: var(--border-bright);
+    background: var(--surface);
+  }
+  .room-title {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .room-meta {
+    font-size: 11px;
+    color: var(--text-dim);
+    font-family: var(--font-mono);
+  }
+  .room-participants {
+    display: flex;
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .room-avatar {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    font-size: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    color: white;
+  }
+  .room-notif {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--rose);
+    flex-shrink: 0;
+  }
+
+  .mock-active-room {
+    padding: 20px;
+  }
+  .active-room-header {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--navy);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .active-room-header .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--navy);
+  }
+
+  .mock-messages {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .mock-input {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 12px;
+    color: var(--text-dim);
+    font-family: var(--font-body);
+  }
+
+  /* ===== NOVEL SECTION ===== */
+  .novel-section { margin-bottom: 56px; }
+  .novel-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 16px;
+  }
+  .novel-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 24px;
+  }
+  .novel-card h3 {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .novel-card p {
+    font-size: 13px;
+    color: var(--text-dim);
+    line-height: 1.6;
+  }
+  .novel-card--hero {
+    grid-column: 1 / -1;
+    background: var(--surface-elevated);
+    border-color: color-mix(in srgb, var(--border) 50%, var(--gold) 50%);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.04);
+    padding: 24px 28px;
+  }
+  .novel-card--hero h3 { font-size: 17px; }
+  .novel-vs {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 12px;
+    align-items: center;
+    margin-top: 12px;
+    font-size: 13px;
+  }
+  .novel-vs-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+  }
+  .novel-vs-item .label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+  }
+  .novel-vs-item .label.old { color: var(--rose); }
+  .novel-vs-item .label.new { color: var(--sage); }
+  .novel-vs-sep {
+    font-family: var(--font-display);
+    font-style: italic;
+    color: var(--text-dim);
+    font-size: 15px;
+  }
+
+  /* ===== OPEN QUESTIONS ===== */
+  .questions-section { margin-bottom: 40px; }
+  .question-list {
+    list-style: none;
+    margin-top: 16px;
+  }
+  .question-list li {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 18px;
+    margin-bottom: 8px;
+    font-size: 13px;
+    line-height: 1.6;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .q-mark {
+    font-family: var(--font-display);
+    font-size: 20px;
+    color: var(--gold);
+    line-height: 1;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .question-list li strong { color: var(--text); }
+  .question-list li span { color: var(--text-dim); }
+
+  /* ===== FOOTER ===== */
+  .footer {
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 768px) {
+    body { padding: 24px 16px; }
+    .chat-comparison { grid-template-columns: 1fr; }
+    .mock-rooms { grid-template-columns: 1fr; }
+    .novel-grid { grid-template-columns: 1fr; }
+    .novel-vs { grid-template-columns: 1fr; }
+    .novel-vs-sep { text-align: center; }
+    .inversion-grid { font-size: 12px; }
+    .inv-cell { padding: 8px 14px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <!-- HERO -->
+  <header class="hero anim" style="--i:0">
+    <div class="hero-tag">Design Exploration</div>
+    <h1>Topic-Branching <em>Mini Rooms</em></h1>
+    <p class="lead">
+      Group AI chat is broken. Multiple people talking to an AI produces an <strong>unreadable single stream</strong> where topics collide. What if the AI could detect topic shifts and <strong>automatically split the conversation</strong> into independent, living rooms?
+    </p>
+  </header>
+
+  <!-- PROBLEM -->
+  <section class="problem-section">
+    <div class="section-label anim" style="--i:1"><span class="dot" style="background:var(--rose)"></span><span style="color:var(--rose)">The Problem</span></div>
+    <div class="chat-comparison">
+      <div class="anim" style="--i:2">
+        <div class="chat-mock chat-mock--broken">
+          <div class="chat-mock-header">
+            <span class="dot" style="background:var(--rose);width:6px;height:6px;border-radius:50%;display:inline-block"></span>
+            Today's group chat
+          </div>
+          <div class="chat-mock-body">
+            <div class="msg msg-user1"><div class="msg-name u1">Alex</div><div class="msg-text">Should we use REST or GraphQL? <span class="msg-topic-tag tag-api">api</span></div></div>
+            <div class="msg msg-ai"><div class="msg-name ai">AI</div><div class="msg-text">Given your constraints, GraphQL would...</div></div>
+            <div class="msg msg-user2"><div class="msg-name u2">Sam</div><div class="msg-text">When do we deploy to staging? <span class="msg-topic-tag tag-deploy">deploy</span></div></div>
+            <div class="msg msg-ai"><div class="msg-name ai">AI</div><div class="msg-text">Staging deployment can happen after...</div></div>
+            <div class="msg msg-user1"><div class="msg-name u1">Alex</div><div class="msg-text">Wait, back to GraphQL — what about the DB? <span class="msg-topic-tag tag-api">api</span><span class="msg-topic-tag tag-db">db</span></div></div>
+            <div class="msg msg-user2"><div class="msg-name u2">Sam</div><div class="msg-text">Also need Postgres for that <span class="msg-topic-tag tag-db">db</span></div></div>
+            <div class="msg msg-ai"><div class="msg-name ai">AI</div><div class="msg-text">For the database choice, considering both the API and deploy...</div></div>
+          </div>
+        </div>
+        <p class="verdict">Three topics, one stream. Unreadable.</p>
+      </div>
+      <div class="anim" style="--i:3">
+        <div class="chat-mock chat-mock--fixed">
+          <div class="chat-mock-header">
+            <span class="dot" style="background:var(--sage);width:6px;height:6px;border-radius:50%;display:inline-block"></span>
+            With mini rooms
+          </div>
+          <div class="chat-mock-body">
+            <div style="display:flex;gap:6px;flex-direction:column;">
+              <div style="background:var(--navy-dim);border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
+                <div style="font-family:var(--font-mono);font-size:10px;font-weight:600;color:var(--navy);margin-bottom:3px;">API Design</div>
+                <div class="msg-text">Alex + AI discussing REST vs GraphQL</div>
+              </div>
+              <div style="background:var(--teal-dim);border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
+                <div style="font-family:var(--font-mono);font-size:10px;font-weight:600;color:var(--teal);margin-bottom:3px;">Database Choice</div>
+                <div class="msg-text">Alex + Sam + AI on Postgres</div>
+              </div>
+              <div style="background:var(--amber-dim);border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
+                <div style="font-family:var(--font-mono);font-size:10px;font-weight:600;color:var(--amber);margin-bottom:3px;">Deployment</div>
+                <div class="msg-text">Sam + AI planning staging timeline</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="verdict">Each topic has its own space.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- INVERSION TABLE -->
+  <section class="inversion-section anim" style="--i:4">
+    <div class="section-label"><span class="dot" style="background:var(--gold)"></span><span style="color:var(--gold)">First Principles</span></div>
+    <p style="font-size:14px;color:var(--text-dim);margin-bottom:16px;">We inverted every assumption chat interfaces make to find the design space.</p>
+    <div class="inversion-grid">
+      <div class="inv-header old">Chat assumes</div>
+      <div class="inv-header new">Inversion</div>
+
+      <div class="inv-row">
+        <div class="inv-cell">Conversation is linear</div>
+        <div class="inv-cell"><span class="inv-arrow">&#8594;</span> Conversation is spatial / branching</div>
+      </div>
+      <div class="inv-row">
+        <div class="inv-cell">One message stream</div>
+        <div class="inv-cell"><span class="inv-arrow">&#8594;</span> Multiple simultaneous threads</div>
+      </div>
+      <div class="inv-row">
+        <div class="inv-cell">User and AI take turns</div>
+        <div class="inv-cell"><span class="inv-arrow">&#8594;</span> Both act simultaneously</div>
+      </div>
+      <div class="inv-row">
+        <div class="inv-cell">Context is invisible</div>
+        <div class="inv-cell"><span class="inv-arrow">&#8594;</span> Context is tangible and movable</div>
+      </div>
+      <div class="inv-row">
+        <div class="inv-cell">History scrolls away</div>
+        <div class="inv-cell"><span class="inv-arrow">&#8594;</span> Everything persists spatially</div>
+      </div>
+      <div class="inv-row">
+        <div class="inv-cell">Input lives at the bottom</div>
+        <div class="inv-cell"><span class="inv-arrow">&#8594;</span> Input lives in each room</div>
+      </div>
+      <div class="inv-row">
+        <div class="inv-cell">Structure is manual (threads)</div>
+        <div class="inv-cell"><span class="inv-arrow">&#8594;</span> Structure emerges from AI</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONCEPT FLOW -->
+  <section class="concept-section">
+    <div class="section-label anim" style="--i:5"><span class="dot" style="background:var(--navy)"></span><span style="color:var(--navy)">How It Works</span></div>
+
+    <div class="concept-flow">
+      <div class="flow-step step-navy anim" style="--i:6">
+        <div class="flow-line"><div class="flow-num">1</div><div class="flow-connector"></div></div>
+        <div class="flow-content">
+          <h3>Chat starts as a single stream</h3>
+          <p>Multiple users and the AI converse normally. No upfront structure required — just talk.</p>
+        </div>
+      </div>
+
+      <div class="flow-step step-gold anim" style="--i:7">
+        <div class="flow-line"><div class="flow-num">2</div><div class="flow-connector"></div></div>
+        <div class="flow-content">
+          <h3>AI detects a topic shift</h3>
+          <p>When the conversation pivots to a new subject, the AI recognizes it and proposes a split. The AI titles the new room automatically.</p>
+        </div>
+      </div>
+
+      <div class="flow-step step-teal anim" style="--i:8">
+        <div class="flow-line"><div class="flow-num">3</div><div class="flow-connector"></div></div>
+        <div class="flow-content">
+          <h3>A new mini room is born</h3>
+          <p>The topic branches off into its own independent chat room with its own input field, scroll history, and participant list. The AI joins every room.</p>
+        </div>
+      </div>
+
+      <div class="flow-step step-sage anim" style="--i:9">
+        <div class="flow-line"><div class="flow-num">4</div><div class="flow-connector"></div></div>
+        <div class="flow-content">
+          <h3>Old rooms collapse to cards</h3>
+          <p>Inactive rooms shrink to titled cards with notification badges. They show who's in the room, last activity, and unread count.</p>
+        </div>
+      </div>
+
+      <div class="flow-step step-amber anim" style="--i:10">
+        <div class="flow-line"><div class="flow-num">5</div><div class="flow-connector"></div></div>
+        <div class="flow-content">
+          <h3>Users roam independently</h3>
+          <p>Each user can be in a different room simultaneously. When someone posts in a room you're not in, you get a notification banner on that room's card.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LAYOUT MOCK -->
+  <section class="layout-section">
+    <div class="section-label anim" style="--i:11"><span class="dot" style="background:var(--teal)"></span><span style="color:var(--teal)">Three-Tier Layout</span></div>
+
+    <div class="layout-mock anim-scale" style="--i:12">
+      <!-- Tier 1: Topic Index -->
+      <div class="mock-index">
+        <span style="font-family:var(--font-mono);font-size:10px;color:var(--text-dim);margin-right:4px;white-space:nowrap;font-weight:600;">TOPICS</span>
+        <div class="mock-topic-pill active">API Design</div>
+        <div class="mock-topic-pill" style="position:relative;">Database Choice <span class="badge">2</span></div>
+        <div class="mock-topic-pill">Deployment</div>
+        <div class="mock-topic-pill">Auth Strategy</div>
+        <div class="mock-topic-pill" style="position:relative;">Testing Plan <span class="badge">5</span></div>
+      </div>
+
+      <!-- Tier 2: Collapsed Room Cards -->
+      <div class="mock-rooms">
+        <div class="mini-room-card">
+          <div class="room-title">Database Choice <span class="room-notif"></span></div>
+          <div class="room-meta">2 new &middot; 4m ago</div>
+          <div class="room-participants">
+            <div class="room-avatar" style="background:var(--navy);">A</div>
+            <div class="room-avatar" style="background:var(--teal);">S</div>
+            <div class="room-avatar" style="background:var(--gold);">AI</div>
+          </div>
+        </div>
+        <div class="mini-room-card">
+          <div class="room-title">Deployment</div>
+          <div class="room-meta">idle &middot; 12m ago</div>
+          <div class="room-participants">
+            <div class="room-avatar" style="background:var(--teal);">S</div>
+            <div class="room-avatar" style="background:var(--gold);">AI</div>
+          </div>
+        </div>
+        <div class="mini-room-card">
+          <div class="room-title">Testing Plan <span class="room-notif"></span></div>
+          <div class="room-meta">5 new &middot; 1m ago</div>
+          <div class="room-participants">
+            <div class="room-avatar" style="background:var(--navy);">A</div>
+            <div class="room-avatar" style="background:var(--gold);">AI</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tier 3: Active Room -->
+      <div class="mock-active-room">
+        <div class="active-room-header"><span class="dot"></span> API Design</div>
+        <div class="mock-messages">
+          <div class="msg msg-user1"><div class="msg-name u1">Alex</div><div class="msg-text">Should we use REST or GraphQL for the public API?</div></div>
+          <div class="msg msg-ai"><div class="msg-name ai">AI</div><div class="msg-text">Given that your clients are mostly mobile apps with varying bandwidth, GraphQL lets them request exactly what they need. But REST has simpler caching.</div></div>
+          <div class="msg msg-user1"><div class="msg-name u1">Alex</div><div class="msg-text">Good point on caching. What about a hybrid — GraphQL for reads, REST for mutations?</div></div>
+          <div class="msg msg-ai"><div class="msg-name ai">AI</div><div class="msg-text">That's a pragmatic approach. Netflix uses a similar pattern. The key trade-off is increased API surface complexity vs. optimized data fetching.</div></div>
+        </div>
+        <div class="mock-input">Type a message in API Design...</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- WHAT'S NOVEL -->
+  <section class="novel-section">
+    <div class="section-label anim" style="--i:13"><span class="dot" style="background:var(--sage)"></span><span style="color:var(--sage)">What's Novel</span></div>
+
+    <div class="novel-grid">
+      <div class="novel-card novel-card--hero anim" style="--i:14">
+        <h3>The AI is the room manager, not just a participant</h3>
+        <p>The AI detects topic shifts, creates rooms, titles them, and participates in all of them simultaneously. No human has to create a thread, tag a topic, or organize anything. Structure emerges from the conversation itself.</p>
+      </div>
+
+      <div class="novel-card anim" style="--i:15">
+        <h3>Living rooms, not dead threads</h3>
+        <div class="novel-vs">
+          <div class="novel-vs-item"><div class="label old">Slack threads</div>Hidden, static, conversations go to die</div>
+          <div class="novel-vs-sep">vs</div>
+          <div class="novel-vs-item"><div class="label new">Mini rooms</div>Visible, living, notification banners pull you back</div>
+        </div>
+      </div>
+
+      <div class="novel-card anim" style="--i:16">
+        <h3>Organic structure</h3>
+        <div class="novel-vs">
+          <div class="novel-vs-item"><div class="label old">Tab / channel UIs</div>Pre-defined structure you must maintain</div>
+          <div class="novel-vs-sep">vs</div>
+          <div class="novel-vs-item"><div class="label new">Mini rooms</div>Structure grows from natural conversation</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- OPEN QUESTIONS -->
+  <section class="questions-section anim" style="--i:17">
+    <div class="section-label"><span class="dot" style="background:var(--amber)"></span><span style="color:var(--amber)">Open Questions</span></div>
+
+    <ul class="question-list">
+      <li>
+        <span class="q-mark">?</span>
+        <span><strong>Merging rooms</strong> — When topics converge, how do rooms merge? Manual drag? AI-suggested? Cross-references? Needs prototyping to feel out.</span>
+      </li>
+      <li>
+        <span class="q-mark">?</span>
+        <span><strong>Room lifecycle</strong> — When should rooms archive? Can they be pinned? Should old rooms fade or persist forever?</span>
+      </li>
+      <li>
+        <span class="q-mark">?</span>
+        <span><strong>AI context per room</strong> — Should the AI maintain separate context per room, or have global awareness across all rooms?</span>
+      </li>
+      <li>
+        <span class="q-mark">?</span>
+        <span><strong>Scale</strong> — What happens at 20+ rooms? Does the index bar need categories, search, or filtering?</span>
+      </li>
+    </ul>
+  </section>
+
+  <footer class="footer anim" style="--i:18">
+    Design exploration &middot; 2026-03-07 &middot; First-principles UI brainstorm
+  </footer>
+
+</div>
+
+</body>
+</html>

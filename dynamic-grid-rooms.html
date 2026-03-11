@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Topic-Branching Mini Rooms v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --font-body: 'DM Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', 'SF Mono', Consolas, monospace;
+    --bg: #f5f3f0;
+    --surface: #ffffff;
+    --surface2: #eeebe6;
+    --border: rgba(0,0,0,0.08);
+    --border-bright: rgba(0,0,0,0.15);
+    --text: #1e1b16;
+    --text-dim: #7a7062;
+    --accent: #1e3a5f;
+    --accent-dim: rgba(30,58,95,0.08);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141210;
+      --surface: #1c1a17;
+      --surface2: #242120;
+      --border: rgba(255,255,255,0.07);
+      --border-bright: rgba(255,255,255,0.14);
+      --text: #ede5d8;
+      --text-dim: #9a8e7f;
+      --accent: #7eb8e6;
+      --accent-dim: rgba(126,184,230,0.1);
+    }
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: var(--font-body);
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    overflow: hidden;
+  }
+
+  /* ===== SIDEBAR ===== */
+  #sidebar {
+    width: 0;
+    min-width: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1),
+                min-width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  #sidebar.open {
+    width: 240px;
+    min-width: 240px;
+  }
+
+  .sidebar-header {
+    padding: 16px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  #collapsed-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+  }
+
+  .collapsed-card {
+    padding: 10px 12px;
+    border-radius: 8px;
+    margin-bottom: 4px;
+    cursor: pointer;
+    transition: background 0.15s;
+    position: relative;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .collapsed-card:hover { background: var(--surface2); }
+  .collapsed-card .c-title {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .collapsed-card .c-preview {
+    font-size: 11px;
+    color: var(--text-dim);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .collapsed-card .c-badge {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: #be123c;
+    color: white;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 8px;
+    min-width: 16px;
+    text-align: center;
+  }
+
+  /* ===== WORKSPACE ===== */
+  #workspace {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  #room-grid {
+    flex: 1;
+    display: grid;
+    gap: 12px;
+    padding: 12px;
+    transition: grid-template-columns 0.3s ease, grid-template-rows 0.3s ease;
+    overflow: hidden;
+  }
+
+  /* ===== MINI ROOM ===== */
+  .mini-room {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: roomIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) both;
+    min-height: 0;
+    min-width: 0;
+  }
+
+  @keyframes roomIn {
+    from { opacity: 0; transform: scale(0.92); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  .room-header {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    gap: 8px;
+    min-height: 40px;
+  }
+  .room-title-area {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .room-color-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .room-title {
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .room-actions {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .room-btn {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-size: 14px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    line-height: 1;
+  }
+  .room-btn:hover { background: var(--surface2); color: var(--text); }
+
+  .chat-history {
+    flex: 1;
+    padding: 10px 14px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  .msg {
+    max-width: 85%;
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .msg.user { background: var(--surface2); align-self: flex-start; }
+  .msg.ai { background: var(--accent-dim); border-left: 2px solid var(--accent); align-self: flex-start; }
+  .msg .sender {
+    font-size: 10px;
+    font-weight: 700;
+    font-family: var(--font-mono);
+    margin-bottom: 2px;
+    display: block;
+    color: var(--text-dim);
+  }
+
+  .room-input {
+    padding: 8px 10px;
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .room-input input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: 12px;
+    font-family: var(--font-body);
+    color: var(--text);
+    outline: none;
+  }
+  .room-input input:focus { border-color: var(--border-bright); }
+  .room-input input::placeholder { color: var(--text-dim); }
+
+  /* ===== CONTROLS ===== */
+  #controls {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--text);
+    padding: 8px 16px;
+    border-radius: 32px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+    z-index: 100;
+  }
+  #controls button {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 6px 14px;
+    border-radius: 16px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    font-family: var(--font-body);
+    white-space: nowrap;
+  }
+  #controls button:hover { filter: brightness(1.1); }
+  #room-count {
+    color: var(--bg);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <div class="sidebar-header">Collapsed Rooms</div>
+  <div id="collapsed-list"></div>
+</div>
+
+<div id="workspace">
+  <div id="room-grid"></div>
+</div>
+
+<div id="controls">
+  <span id="room-count">1 room</span>
+  <button onclick="addRandomRoom()">+ New Topic</button>
+  <button onclick="simulateBurst()">Burst +3</button>
+  <button onclick="setMaxVisible(prompt('Max visible rooms?', maxVisible) || maxVisible)">Max Visible: <span id="max-label">6</span></button>
+</div>
+
+<script>
+const grid = document.getElementById('room-grid');
+const sidebar = document.getElementById('sidebar');
+const collapsedList = document.getElementById('collapsed-list');
+const roomCountEl = document.getElementById('room-count');
+const maxLabel = document.getElementById('max-label');
+
+let rooms = [];
+let maxVisible = 6;
+
+const COLORS = [
+  '#1e3a5f', '#0f766e', '#b45309', '#4d7c0f', '#9f1239',
+  '#7c3aed', '#0369a1', '#b91c1c', '#4338ca', '#047857',
+  '#a16207', '#6d28d9', '#be185d', '#166534', '#9a3412'
+];
+
+const TOPICS = [
+  { title: 'API Design', msgs: [
+    { sender: 'Alex', text: 'REST or GraphQL for the public API?', type: 'user' },
+    { sender: 'AI', text: 'GraphQL gives clients control over payloads. REST is simpler to cache. Depends on your client diversity.', type: 'ai' }
+  ]},
+  { title: 'Database Choice', msgs: [
+    { sender: 'Sam', text: 'Postgres vs MySQL for this project?', type: 'user' },
+    { sender: 'AI', text: 'Postgres has better JSON support and extensions. MySQL is simpler operationally.', type: 'ai' }
+  ]},
+  { title: 'Deployment', msgs: [
+    { sender: 'Sam', text: 'When do we deploy to staging?', type: 'user' },
+    { sender: 'AI', text: 'Friday looks good. CI pipeline needs the e2e tests green first.', type: 'ai' }
+  ]},
+  { title: 'Auth Strategy', msgs: [
+    { sender: 'Alex', text: 'JWT vs session cookies?', type: 'user' },
+    { sender: 'AI', text: 'JWTs for stateless APIs, sessions for SSR apps. Hybrid is common.', type: 'ai' }
+  ]},
+  { title: 'Testing Plan', msgs: [
+    { sender: 'Sam', text: 'How do we handle E2E tests?', type: 'user' },
+    { sender: 'AI', text: 'Playwright for E2E. Run on CI against staging. Keep unit tests fast and local.', type: 'ai' }
+  ]},
+  { title: 'Caching Layer', msgs: [
+    { sender: 'Alex', text: 'Do we need Redis?', type: 'user' },
+    { sender: 'AI', text: 'For session store and API response caching, yes. Overkill for a small app though.', type: 'ai' }
+  ]},
+  { title: 'Frontend Framework', msgs: [
+    { sender: 'Sam', text: 'React, Vue, or Svelte?', type: 'user' },
+    { sender: 'AI', text: 'React has the largest ecosystem. Svelte has the best DX. Vue is the middle ground.', type: 'ai' }
+  ]},
+  { title: 'Monitoring', msgs: [
+    { sender: 'Alex', text: 'What observability stack should we use?', type: 'user' },
+    { sender: 'AI', text: 'OpenTelemetry for traces, Grafana for dashboards, PagerDuty for alerts.', type: 'ai' }
+  ]},
+  { title: 'CI/CD Pipeline', msgs: [
+    { sender: 'Sam', text: 'GitHub Actions or Jenkins?', type: 'user' },
+    { sender: 'AI', text: 'GitHub Actions for simplicity. Jenkins if you need complex pipelines with custom plugins.', type: 'ai' }
+  ]},
+  { title: 'Mobile Strategy', msgs: [
+    { sender: 'Alex', text: 'Native vs React Native vs Flutter?', type: 'user' },
+    { sender: 'AI', text: 'React Native if your team knows JS. Flutter for pixel-perfect cross-platform. Native for performance.', type: 'ai' }
+  ]},
+  { title: 'Search Infrastructure', msgs: [
+    { sender: 'Sam', text: 'Elasticsearch or Meilisearch?', type: 'user' },
+    { sender: 'AI', text: 'Meilisearch for simpler use cases. Elasticsearch for scale and complex aggregations.', type: 'ai' }
+  ]},
+  { title: 'Security Review', msgs: [
+    { sender: 'Alex', text: 'What should our security checklist cover?', type: 'user' },
+    { sender: 'AI', text: 'OWASP top 10, dependency audit, CSP headers, rate limiting, input validation.', type: 'ai' }
+  ]}
+];
+
+let topicIndex = 0;
+
+function getGridLayout(count) {
+  if (count <= 1) return { cols: 1, rows: 1 };
+  if (count === 2) return { cols: 2, rows: 1 };
+  if (count <= 4) return { cols: 2, rows: 2 };
+  if (count <= 6) return { cols: 3, rows: 2 };
+  if (count <= 9) return { cols: 3, rows: 3 };
+  const cols = Math.ceil(Math.sqrt(count));
+  const rows = Math.ceil(count / cols);
+  return { cols, rows };
+}
+
+function updateGrid() {
+  const visibleRooms = rooms.filter(r => r.visible);
+  const collapsedRooms = rooms.filter(r => !r.visible);
+  const { cols, rows } = getGridLayout(visibleRooms.length);
+
+  grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+  grid.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+
+  // Show/hide sidebar
+  if (collapsedRooms.length > 0) {
+    sidebar.classList.add('open');
+  } else {
+    sidebar.classList.remove('open');
+  }
+
+  // Update collapsed list
+  collapsedList.innerHTML = '';
+  collapsedRooms.forEach(room => {
+    const card = document.createElement('div');
+    card.className = 'collapsed-card';
+    const lastMsg = room.data.msgs[room.data.msgs.length - 1];
+    card.innerHTML = `
+      <div class="c-title" style="color:${room.color}">${room.data.title}</div>
+      <div class="c-preview">${lastMsg.sender}: ${lastMsg.text.slice(0, 40)}...</div>
+      ${room.unread ? `<div class="c-badge">${room.unread}</div>` : ''}
+    `;
+    card.onclick = () => promoteRoom(room.id);
+    collapsedList.appendChild(card);
+  });
+
+  const total = rooms.length;
+  const vis = visibleRooms.length;
+  const col = collapsedRooms.length;
+  roomCountEl.textContent = `${total} room${total !== 1 ? 's' : ''}${col > 0 ? ` (${col} collapsed)` : ''}`;
+}
+
+function createRoomEl(room) {
+  const el = document.createElement('div');
+  el.className = 'mini-room';
+  el.id = `room-${room.id}`;
+  el.innerHTML = `
+    <div class="room-header">
+      <div class="room-title-area">
+        <div class="room-color-dot" style="background:${room.color}"></div>
+        <div class="room-title">${room.data.title}</div>
+      </div>
+      <div class="room-actions">
+        <button class="room-btn" title="Collapse" onclick="collapseRoom('${room.id}')">−</button>
+        <button class="room-btn" title="Close" onclick="removeRoom('${room.id}')">×</button>
+      </div>
+    </div>
+    <div class="chat-history" id="history-${room.id}">
+      ${room.data.msgs.map(m => `
+        <div class="msg ${m.type}">
+          <span class="sender">${m.sender}</span>
+          ${m.text}
+        </div>
+      `).join('')}
+    </div>
+    <div class="room-input">
+      <input type="text" placeholder="Reply to ${room.data.title}..." onkeydown="handleInput(event, '${room.id}')">
+    </div>
+  `;
+  return el;
+}
+
+function addRoom(topicData) {
+  const id = 'room-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+  const color = COLORS[rooms.length % COLORS.length];
+  const room = { id, data: topicData, color, visible: true, unread: 0 };
+
+  rooms.push(room);
+
+  // If we exceeded max visible, collapse the oldest visible room
+  const visibleRooms = rooms.filter(r => r.visible);
+  if (visibleRooms.length > maxVisible) {
+    const oldest = visibleRooms[0];
+    oldest.visible = false;
+    oldest.unread = Math.floor(Math.random() * 5) + 1;
+    const oldEl = document.getElementById(`room-${oldest.id}`);
+    if (oldEl) {
+      oldEl.style.transition = 'opacity 0.3s, transform 0.3s';
+      oldEl.style.opacity = '0';
+      oldEl.style.transform = 'scale(0.9)';
+      setTimeout(() => oldEl.remove(), 300);
+    }
+  }
+
+  // Add the new room element
+  const el = createRoomEl(room);
+  grid.appendChild(el);
+
+  updateGrid();
+}
+
+function addRandomRoom() {
+  const topic = TOPICS[topicIndex % TOPICS.length];
+  topicIndex++;
+  addRoom({ ...topic, msgs: [...topic.msgs] });
+}
+
+function simulateBurst() {
+  for (let i = 0; i < 3; i++) {
+    setTimeout(() => addRandomRoom(), i * 200);
+  }
+}
+
+function collapseRoom(id) {
+  const room = rooms.find(r => r.id === id);
+  if (!room) return;
+  room.visible = false;
+  room.unread = 0;
+  const el = document.getElementById(`room-${id}`);
+  if (el) {
+    el.style.transition = 'opacity 0.3s, transform 0.3s';
+    el.style.opacity = '0';
+    el.style.transform = 'scale(0.9)';
+    setTimeout(() => el.remove(), 300);
+  }
+  setTimeout(updateGrid, 310);
+}
+
+function promoteRoom(id) {
+  const room = rooms.find(r => r.id === id);
+  if (!room) return;
+  room.visible = true;
+  room.unread = 0;
+
+  // If promoting pushes us over max, collapse oldest visible
+  const visibleRooms = rooms.filter(r => r.visible);
+  if (visibleRooms.length > maxVisible) {
+    const oldest = visibleRooms.find(r => r.id !== id);
+    if (oldest) {
+      oldest.visible = false;
+      oldest.unread = Math.floor(Math.random() * 3) + 1;
+      const oldEl = document.getElementById(`room-${oldest.id}`);
+      if (oldEl) {
+        oldEl.style.transition = 'opacity 0.3s, transform 0.3s';
+        oldEl.style.opacity = '0';
+        oldEl.style.transform = 'scale(0.9)';
+        setTimeout(() => oldEl.remove(), 300);
+      }
+    }
+  }
+
+  const el = createRoomEl(room);
+  grid.appendChild(el);
+  updateGrid();
+}
+
+function removeRoom(id) {
+  const el = document.getElementById(`room-${id}`);
+  if (el) {
+    el.style.transition = 'opacity 0.3s, transform 0.3s';
+    el.style.opacity = '0';
+    el.style.transform = 'scale(0.9)';
+    setTimeout(() => {
+      el.remove();
+      rooms = rooms.filter(r => r.id !== id);
+      updateGrid();
+    }, 300);
+  }
+}
+
+function handleInput(e, id) {
+  if (e.key !== 'Enter' || !e.target.value.trim()) return;
+  const text = e.target.value.trim();
+  e.target.value = '';
+  const history = document.getElementById(`history-${id}`);
+  if (!history) return;
+
+  // Add user message
+  const userMsg = document.createElement('div');
+  userMsg.className = 'msg user';
+  userMsg.innerHTML = `<span class="sender">You</span>${text}`;
+  history.appendChild(userMsg);
+
+  // Fake AI reply
+  setTimeout(() => {
+    const aiMsg = document.createElement('div');
+    aiMsg.className = 'msg ai';
+    aiMsg.innerHTML = `<span class="sender">AI</span>That's a great point about "${text.slice(0, 30)}..." — let me think about that.`;
+    history.appendChild(aiMsg);
+    history.scrollTop = history.scrollHeight;
+  }, 600);
+
+  // Also store in data
+  const room = rooms.find(r => r.id === id);
+  if (room) {
+    room.data.msgs.push({ sender: 'You', text, type: 'user' });
+  }
+
+  history.scrollTop = history.scrollHeight;
+}
+
+function setMaxVisible(val) {
+  const n = parseInt(val);
+  if (isNaN(n) || n < 1) return;
+  maxVisible = n;
+  maxLabel.textContent = n;
+
+  // Rebalance: collapse excess visible rooms
+  let visibleRooms = rooms.filter(r => r.visible);
+  while (visibleRooms.length > maxVisible) {
+    const oldest = visibleRooms[0];
+    oldest.visible = false;
+    oldest.unread = Math.floor(Math.random() * 3) + 1;
+    const el = document.getElementById(`room-${oldest.id}`);
+    if (el) el.remove();
+    visibleRooms = rooms.filter(r => r.visible);
+  }
+  updateGrid();
+}
+
+// Start with one room
+addRoom({ title: 'General Discussion', msgs: [
+  { sender: 'Alex', text: 'Should we use REST or GraphQL for the API?', type: 'user' },
+  { sender: 'AI', text: 'GraphQL gives clients fine-grained control. REST is simpler to cache. What are your client types?', type: 'ai' },
+  { sender: 'Sam', text: 'When do we deploy to staging?', type: 'user' },
+  { sender: 'AI', text: 'That\'s a separate track — I\'d suggest we split that into its own room.', type: 'ai' }
+]});
+</script>
+</body>
+</html>

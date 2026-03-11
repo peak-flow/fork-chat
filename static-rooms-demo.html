@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Topic-Branching Mini Rooms Demo</title>
+    <style>
+        :root {
+            --bg: #f4f7f6;
+            --sidebar: #ffffff;
+            --accent: #6366f1;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --card-bg: #ffffff;
+            --border: #e2e8f0;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Sidebar - The "Collapsed" Index */
+        #sidebar {
+            width: 260px;
+            background: var(--sidebar);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            transform: translateX(-100%);
+            opacity: 0;
+        }
+
+        #sidebar.visible {
+            transform: translateX(0);
+            opacity: 1;
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            font-weight: 800;
+            text-transform: uppercase;
+            font-size: 12px;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+        }
+
+        .collapsed-card {
+            margin: 8px 12px;
+            padding: 12px;
+            background: var(--bg);
+            border-radius: 8px;
+            font-size: 13px;
+            border: 1px solid transparent;
+            position: relative;
+        }
+
+        .collapsed-card.active {
+            border-color: var(--accent);
+            background: #eef2ff;
+        }
+
+        .badge {
+            position: absolute;
+            right: 8px;
+            top: 12px;
+            background: var(--accent);
+            color: white;
+            border-radius: 10px;
+            padding: 2px 6px;
+            font-size: 10px;
+        }
+
+        /* Main Workspace */
+        #workspace {
+            flex-grow: 1;
+            padding: 24px;
+            display: grid;
+            gap: 20px;
+            transition: all 0.5s ease;
+            grid-template-columns: 1fr;
+            grid-template-rows: 1fr;
+        }
+
+        /* Mini Room Styles */
+        .mini-room {
+            background: var(--card-bg);
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+            display: flex;
+            flex-direction: column;
+            border: 1px solid var(--border);
+            overflow: hidden;
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+        }
+
+        .room-header {
+            padding: 16px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .room-title {
+            font-weight: 700;
+            color: var(--accent);
+        }
+
+        .chat-history {
+            flex-grow: 1;
+            padding: 16px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .msg {
+            max-width: 80%;
+            padding: 10px 14px;
+            border-radius: 12px;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .msg.user { background: #f1f5f9; align-self: flex-start; }
+        .msg.ai { background: #eef2ff; border: 1px solid #c7d2fe; align-self: flex-start; }
+        .sender { font-size: 11px; font-weight: 700; margin-bottom: 4px; display: block; }
+
+        .room-input {
+            padding: 16px;
+            border-top: 1px solid var(--border);
+            background: #f8fafc;
+        }
+
+        input {
+            width: 100%;
+            border: 1px solid var(--border);
+            padding: 8px 12px;
+            border-radius: 8px;
+            outline: none;
+        }
+
+        /* Demo Controls */
+        #controls {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e293b;
+            padding: 12px 24px;
+            border-radius: 40px;
+            display: flex;
+            gap: 16px;
+            align-items: center;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            z-index: 100;
+        }
+
+        button {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        button:disabled { opacity: 0.5; }
+
+        #step-desc {
+            color: white;
+            font-size: 13px;
+            min-width: 200px;
+            text-align: center;
+        }
+
+        /* Layout States */
+        .layout-2 { grid-template-columns: 1fr 1fr !important; }
+        .layout-3 { grid-template-columns: 1fr 1fr !important; grid-template-rows: 1fr 1fr !important; }
+        .layout-4 { grid-template-columns: 1fr 1fr !important; grid-template-rows: 1fr 1fr !important; }
+
+        .room-appearing {
+            animation: popIn 0.5s ease;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.9); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="sidebar">
+        <div class="sidebar-header">Active Topics</div>
+        <div id="collapsed-list"></div>
+    </div>
+
+    <main id="workspace">
+        </main>
+
+    <div id="controls">
+        <span id="step-desc">Step 1: Single Stream Chat</span>
+        <button id="next-btn" onclick="nextStep()">Trigger AI Split →</button>
+    </div>
+
+    <script>
+        let currentStep = 0;
+        const workspace = document.getElementById('workspace');
+        const sidebar = document.getElementById('sidebar');
+        const collapsedList = document.getElementById('collapsed-list');
+        const stepDesc = document.getElementById('step-desc');
+
+        const roomsData = [
+            {
+                id: 'main',
+                title: 'General Discussion',
+                msgs: [
+                    { sender: 'Alex', text: 'Should we use REST or GraphQL for the API?', type: 'user' },
+                    { sender: 'AI', text: 'GraphQL is great for mobile, but REST is simpler to cache.', type: 'ai' },
+                    { sender: 'Sam', text: 'When do we deploy to staging?', type: 'user' }
+                ]
+            },
+            {
+                id: 'deploy',
+                title: 'Deployment Strategy',
+                msgs: [
+                    { sender: 'Sam', text: 'Let’s target Friday for staging.', type: 'user' },
+                    { sender: 'AI', text: 'I’ve branched this to Deployment. I’ll track the CI/CD pipeline here.', type: 'ai' }
+                ]
+            },
+            {
+                id: 'db',
+                title: 'Database Choice',
+                msgs: [
+                    { sender: 'Alex', text: 'What about the DB choice? Postgres?', type: 'user' },
+                    { sender: 'AI', text: 'Branching to DB. Postgres is ideal for your relational needs.', type: 'ai' }
+                ]
+            },
+            {
+                id: 'auth',
+                title: 'Auth Strategy',
+                msgs: [
+                    { sender: 'Sam', text: 'Need to figure out JWT vs Sessions.', type: 'user' },
+                    { sender: 'AI', text: 'Branching to Auth. I can outline a secure JWT flow here.', type: 'ai' }
+                ]
+            },
+            {
+                id: 'test',
+                title: 'Testing Plan',
+                msgs: [
+                    { sender: 'Alex', text: 'How do we handle E2E tests?', type: 'user' },
+                    { sender: 'AI', text: 'Branching to Testing. Recommending Playwright.', type: 'ai' }
+                ]
+            }
+        ];
+
+        function renderRoom(room) {
+            const div = document.createElement('div');
+            div.className = 'mini-room room-appearing';
+            div.id = `room-${room.id}`;
+            div.innerHTML = `
+                <div class="room-header">
+                    <span class="room-title">${room.title}</span>
+                    <span style="font-size:10px; color:gray">● Active Now</span>
+                </div>
+                <div class="chat-history">
+                    ${room.msgs.map(m => `
+                        <div class="msg ${m.type}">
+                            <span class="sender">${m.sender}</span>
+                            ${m.text}
+                        </div>
+                    `).join('')}
+                </div>
+                <div class="room-input">
+                    <input type="text" placeholder="Reply to ${room.title}...">
+                </div>
+            `;
+            return div;
+        }
+
+        function nextStep() {
+            currentStep++;
+
+            if (currentStep === 1) {
+                stepDesc.innerText = "Step 2: AI detects topic shift (Deployment)";
+                workspace.classList.add('layout-2');
+                workspace.appendChild(renderRoom(roomsData[1]));
+            }
+            else if (currentStep === 2) {
+                stepDesc.innerText = "Step 3: Third topic detected (Database)";
+                workspace.classList.add('layout-3');
+                workspace.appendChild(renderRoom(roomsData[2]));
+            }
+            else if (currentStep === 3) {
+                stepDesc.innerText = "Step 4: Four simultaneous rooms";
+                workspace.classList.add('layout-4');
+                workspace.appendChild(renderRoom(roomsData[3]));
+            }
+            else if (currentStep === 4) {
+                stepDesc.innerText = "Step 5: Scaling (Older rooms collapse)";
+                sidebar.classList.add('visible');
+
+                // Move "General" to sidebar
+                const generalRoom = document.getElementById('room-main');
+                generalRoom.style.opacity = '0';
+                setTimeout(() => {
+                    generalRoom.remove();
+                    collapsedList.innerHTML += `
+                        <div class="collapsed-card">
+                            <strong>General Discussion</strong><br>
+                            <span style="font-size:11px; color:#64748b">Alex: Should we use REST...</span>
+                        </div>
+                    `;
+                }, 500);
+
+                // Add 5th room
+                workspace.appendChild(renderRoom(roomsData[4]));
+                document.getElementById('next-btn').disabled = true;
+                stepDesc.innerText = "Prototype Complete: Spatial structure achieved.";
+            }
+        }
+
+        // Initial State
+        workspace.appendChild(renderRoom(roomsData[0]));
+    </script>
+</body>
+</html>

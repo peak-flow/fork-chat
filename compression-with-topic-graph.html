@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Topic-Branching Mini Rooms v4</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --font-body: 'DM Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', 'SF Mono', Consolas, monospace;
+    --bg: #f5f3f0;
+    --surface: #ffffff;
+    --surface2: #eeebe6;
+    --border: rgba(0,0,0,0.08);
+    --border-bright: rgba(0,0,0,0.15);
+    --text: #1e1b16;
+    --text-dim: #7a7062;
+    --accent: #1e3a5f;
+    --accent-dim: rgba(30,58,95,0.08);
+    --graph-bg: #faf9f7;
+    --edge-color: rgba(0,0,0,0.12);
+    --edge-highlight: rgba(30,58,95,0.5);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141210;
+      --surface: #1c1a17;
+      --surface2: #242120;
+      --border: rgba(255,255,255,0.07);
+      --border-bright: rgba(255,255,255,0.14);
+      --text: #ede5d8;
+      --text-dim: #9a8e7f;
+      --accent: #7eb8e6;
+      --accent-dim: rgba(126,184,230,0.1);
+      --graph-bg: #181613;
+      --edge-color: rgba(255,255,255,0.08);
+      --edge-highlight: rgba(126,184,230,0.45);
+    }
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: var(--font-body);
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    overflow: hidden;
+  }
+
+  /* ===== SIDEBAR (NODE GRAPH) ===== */
+  #sidebar {
+    width: 280px;
+    min-width: 280px;
+    background: var(--graph-bg);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: width 0.35s cubic-bezier(0.4,0,0.2,1),
+                min-width 0.35s cubic-bezier(0.4,0,0.2,1);
+  }
+  #sidebar.collapsed {
+    width: 36px;
+    min-width: 36px;
+  }
+
+  .sidebar-header {
+    padding: 10px 12px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .sidebar-toggle {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-size: 16px;
+    padding: 2px 4px;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+  .sidebar-toggle:hover { background: var(--surface2); color: var(--text); }
+  #sidebar.collapsed .sidebar-header {
+    justify-content: center;
+    padding: 10px 6px;
+  }
+  #sidebar.collapsed .sidebar-label { display: none; }
+
+  #graph-container {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+  #sidebar.collapsed #graph-container { display: none; }
+
+  #graph-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* Graph legend */
+  #graph-legend {
+    padding: 8px 12px;
+    border-top: 1px solid var(--border);
+    font-size: 10px;
+    color: var(--text-dim);
+    flex-shrink: 0;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  #sidebar.collapsed #graph-legend { display: none; }
+  .legend-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 2px;
+  }
+  .legend-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .legend-line {
+    width: 16px;
+    height: 2px;
+    flex-shrink: 0;
+    border-radius: 1px;
+  }
+
+  /* ===== MAIN AREA ===== */
+  #main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  /* ===== ROW CONTAINER ===== */
+  #room-stack {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px;
+    overflow: hidden;
+  }
+
+  .room-row {
+    display: flex;
+    gap: 4px;
+    overflow: hidden;
+    transition: flex 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .room-row.row-full { flex: 1 1 0; min-height: 120px; }
+  .room-row.row-mid  { flex: 0.4 0 0; min-height: 64px; }
+  .room-row.row-slim { flex: 0 0 42px; min-height: 42px; }
+
+  /* ===== MINI ROOM ===== */
+  .mini-room {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: roomIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) both;
+    min-height: 0;
+    min-width: 0;
+    flex: 1 1 0;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .mini-room:hover { border-color: var(--border-bright); }
+  .mini-room.highlighted {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-dim), 0 2px 8px rgba(0,0,0,0.08);
+  }
+
+  .row-slim .mini-room {
+    border-radius: 6px;
+    cursor: pointer;
+    flex-direction: row;
+    align-items: center;
+  }
+  .row-slim .mini-room:hover { background: var(--surface2); }
+  .row-mid .mini-room { border-radius: 8px; cursor: pointer; }
+  .row-mid .mini-room:hover { background: var(--surface2); }
+
+  @keyframes roomIn {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  .room-header {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    gap: 8px;
+    min-height: 38px;
+  }
+  .row-slim .room-header {
+    border-bottom: none;
+    padding: 4px 12px;
+    min-height: unset;
+    flex: 1;
+  }
+
+  .room-title-area {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+  }
+  .room-color-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .row-slim .room-color-dot { width: 6px; height: 6px; }
+  .room-title {
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .row-slim .room-title { font-size: 12px; font-weight: 600; }
+  .room-meta {
+    font-size: 10px;
+    color: var(--text-dim);
+    font-family: var(--font-mono);
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .room-unread {
+    background: #be123c;
+    color: white;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 8px;
+    min-width: 16px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+  .room-actions { display: flex; gap: 2px; flex-shrink: 0; }
+  .row-slim .room-actions { gap: 0; }
+  .room-btn {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-size: 14px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    line-height: 1;
+  }
+  .room-btn:hover { background: var(--surface2); color: var(--text); }
+  .row-slim .room-btn { font-size: 12px; padding: 2px 4px; }
+
+  .chat-history {
+    flex: 1;
+    padding: 8px 12px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+  }
+  .row-slim .chat-history { display: none; }
+  .row-mid .chat-history { padding: 4px 12px; gap: 4px; }
+
+  .msg {
+    max-width: 85%;
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .msg.user { background: var(--surface2); align-self: flex-start; }
+  .msg.ai { background: var(--accent-dim); border-left: 2px solid var(--accent); align-self: flex-start; }
+  .msg .sender {
+    font-size: 10px;
+    font-weight: 700;
+    font-family: var(--font-mono);
+    margin-bottom: 1px;
+    display: block;
+    color: var(--text-dim);
+  }
+  .row-mid .msg { font-size: 11px; padding: 3px 8px; border-radius: 6px; }
+  .row-mid .msg .sender { font-size: 9px; }
+
+  .room-preview {
+    display: none;
+    font-size: 11px;
+    color: var(--text-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-left: 4px;
+    flex: 1;
+    min-width: 0;
+  }
+  .row-slim .room-preview { display: block; }
+
+  .room-input {
+    padding: 6px 8px;
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .room-input input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-family: var(--font-body);
+    color: var(--text);
+    outline: none;
+  }
+  .room-input input:focus { border-color: var(--border-bright); }
+  .room-input input::placeholder { color: var(--text-dim); }
+  .row-slim .room-input { display: none; }
+  .row-mid .room-input { display: none; }
+
+  /* ===== CONTROLS ===== */
+  #controls {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--text);
+    padding: 8px 16px;
+    border-radius: 32px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+    z-index: 100;
+  }
+  #controls button {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 6px 14px;
+    border-radius: 16px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    font-family: var(--font-body);
+    white-space: nowrap;
+  }
+  #controls button:hover { filter: brightness(1.1); }
+  #room-count {
+    color: var(--bg);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  /* ===== GRAPH TOOLTIP ===== */
+  #graph-tooltip {
+    position: absolute;
+    background: var(--surface);
+    border: 1px solid var(--border-bright);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 11px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+    z-index: 50;
+    max-width: 200px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  }
+  #graph-tooltip.visible { opacity: 1; }
+  .tooltip-title { font-weight: 700; font-size: 12px; margin-bottom: 2px; }
+  .tooltip-links { color: var(--text-dim); font-size: 10px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR: Node Graph -->
+<div id="sidebar">
+  <div class="sidebar-header">
+    <span class="sidebar-label">Topic Map</span>
+    <button class="sidebar-toggle" onclick="toggleSidebar()" title="Toggle sidebar">◀</button>
+  </div>
+  <div id="graph-container">
+    <svg id="graph-svg"></svg>
+    <div id="graph-tooltip">
+      <div class="tooltip-title"></div>
+      <div class="tooltip-links"></div>
+    </div>
+  </div>
+  <div id="graph-legend">
+    <div class="legend-row">
+      <div class="legend-dot" style="background: var(--accent)"></div>
+      <span>Topic room (click to focus)</span>
+    </div>
+    <div class="legend-row">
+      <div class="legend-line" style="background: var(--edge-color)"></div>
+      <span>Related topics</span>
+    </div>
+    <div class="legend-row">
+      <div class="legend-line" style="background: var(--edge-highlight)"></div>
+      <span>Highlighted link</span>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN WORKSPACE -->
+<div id="main">
+  <div id="room-stack"></div>
+</div>
+
+<div id="controls">
+  <span id="room-count">1 room</span>
+  <button onclick="addRandomRoom()">+ New Topic</button>
+  <button onclick="simulateBurst()">Burst +3</button>
+  <button onclick="setCols(prompt('Rooms per row?', roomsPerRow) || roomsPerRow)">Per Row: <span id="cols-label">2</span></button>
+</div>
+
+<script>
+const stack = document.getElementById('room-stack');
+const roomCountEl = document.getElementById('room-count');
+const colsLabel = document.getElementById('cols-label');
+const sidebarEl = document.getElementById('sidebar');
+const graphSvg = document.getElementById('graph-svg');
+const graphContainer = document.getElementById('graph-container');
+const tooltip = document.getElementById('graph-tooltip');
+
+let rooms = [];
+let roomsPerRow = 2;
+let highlightedRoomId = null;
+
+const COLORS = [
+  '#1e3a5f', '#0f766e', '#b45309', '#4d7c0f', '#9f1239',
+  '#7c3aed', '#0369a1', '#b91c1c', '#4338ca', '#047857',
+  '#a16207', '#6d28d9', '#be185d', '#166534', '#9a3412'
+];
+
+// Topics with tags for relationship detection
+const TOPICS = [
+  { title: 'API Design', tags: ['api', 'backend', 'architecture'],  msgs: [
+    { sender: 'Alex', text: 'REST or GraphQL for the public API?', type: 'user' },
+    { sender: 'AI', text: 'GraphQL gives clients control over payloads. REST is simpler to cache. Depends on your client diversity.', type: 'ai' }
+  ]},
+  { title: 'Database Choice', tags: ['database', 'backend', 'data'], msgs: [
+    { sender: 'Sam', text: 'Postgres vs MySQL for this project?', type: 'user' },
+    { sender: 'AI', text: 'Postgres has better JSON support and extensions. MySQL is simpler operationally.', type: 'ai' }
+  ]},
+  { title: 'Deployment', tags: ['devops', 'ci', 'infrastructure'], msgs: [
+    { sender: 'Sam', text: 'When do we deploy to staging?', type: 'user' },
+    { sender: 'AI', text: 'Friday looks good. CI pipeline needs the e2e tests green first.', type: 'ai' }
+  ]},
+  { title: 'Auth Strategy', tags: ['security', 'backend', 'api'], msgs: [
+    { sender: 'Alex', text: 'JWT vs session cookies?', type: 'user' },
+    { sender: 'AI', text: 'JWTs for stateless APIs, sessions for SSR apps. Hybrid is common.', type: 'ai' }
+  ]},
+  { title: 'Testing Plan', tags: ['testing', 'ci', 'quality'], msgs: [
+    { sender: 'Sam', text: 'How do we handle E2E tests?', type: 'user' },
+    { sender: 'AI', text: 'Playwright for E2E. Run on CI against staging. Keep unit tests fast and local.', type: 'ai' }
+  ]},
+  { title: 'Caching Layer', tags: ['backend', 'data', 'performance'], msgs: [
+    { sender: 'Alex', text: 'Do we need Redis?', type: 'user' },
+    { sender: 'AI', text: 'For session store and API response caching, yes. Overkill for a small app though.', type: 'ai' }
+  ]},
+  { title: 'Frontend Framework', tags: ['frontend', 'architecture', 'ui'], msgs: [
+    { sender: 'Sam', text: 'React, Vue, or Svelte?', type: 'user' },
+    { sender: 'AI', text: 'React has the largest ecosystem. Svelte has the best DX. Vue is the middle ground.', type: 'ai' }
+  ]},
+  { title: 'Monitoring', tags: ['devops', 'infrastructure', 'observability'], msgs: [
+    { sender: 'Alex', text: 'What observability stack should we use?', type: 'user' },
+    { sender: 'AI', text: 'OpenTelemetry for traces, Grafana for dashboards, PagerDuty for alerts.', type: 'ai' }
+  ]},
+  { title: 'CI/CD Pipeline', tags: ['devops', 'ci', 'automation'], msgs: [
+    { sender: 'Sam', text: 'GitHub Actions or Jenkins?', type: 'user' },
+    { sender: 'AI', text: 'GitHub Actions for simplicity. Jenkins if you need complex pipelines with custom plugins.', type: 'ai' }
+  ]},
+  { title: 'Mobile Strategy', tags: ['frontend', 'mobile', 'ui'], msgs: [
+    { sender: 'Alex', text: 'Native vs React Native vs Flutter?', type: 'user' },
+    { sender: 'AI', text: 'React Native if your team knows JS. Flutter for pixel-perfect cross-platform. Native for performance.', type: 'ai' }
+  ]},
+  { title: 'Search Infrastructure', tags: ['backend', 'data', 'infrastructure'], msgs: [
+    { sender: 'Sam', text: 'Elasticsearch or Meilisearch?', type: 'user' },
+    { sender: 'AI', text: 'Meilisearch for simpler use cases. Elasticsearch for scale and complex aggregations.', type: 'ai' }
+  ]},
+  { title: 'Security Review', tags: ['security', 'quality', 'compliance'], msgs: [
+    { sender: 'Alex', text: 'What should our security checklist cover?', type: 'user' },
+    { sender: 'AI', text: 'OWASP top 10, dependency audit, CSP headers, rate limiting, input validation.', type: 'ai' }
+  ]}
+];
+
+let topicIndex = 0;
+
+// ===== RELATIONSHIP GRAPH =====
+
+function getSharedTags(room1, room2) {
+  const t1 = room1.data.tags || [];
+  const t2 = room2.data.tags || [];
+  return t1.filter(t => t2.includes(t));
+}
+
+function buildEdges() {
+  const edges = [];
+  for (let i = 0; i < rooms.length; i++) {
+    for (let j = i + 1; j < rooms.length; j++) {
+      const shared = getSharedTags(rooms[i], rooms[j]);
+      if (shared.length > 0) {
+        edges.push({ from: rooms[i].id, to: rooms[j].id, tags: shared, weight: shared.length });
+      }
+    }
+  }
+  return edges;
+}
+
+// Simple force-directed layout
+function layoutNodes() {
+  const w = graphContainer.clientWidth || 260;
+  const h = graphContainer.clientHeight || 400;
+  const cx = w / 2;
+  const cy = h / 2;
+  const padding = 30;
+
+  // Initialize positions in a circle
+  const nodes = rooms.map((room, i) => {
+    const angle = (2 * Math.PI * i) / rooms.length - Math.PI / 2;
+    const radius = Math.min(w, h) / 2 - padding - 10;
+    return {
+      id: room.id,
+      x: cx + radius * Math.cos(angle),
+      y: cy + radius * Math.sin(angle),
+      vx: 0, vy: 0,
+      room
+    };
+  });
+
+  if (nodes.length <= 1) return nodes;
+
+  const edges = buildEdges();
+  const nodeMap = {};
+  nodes.forEach(n => nodeMap[n.id] = n);
+
+  // Run simulation steps
+  for (let iter = 0; iter < 80; iter++) {
+    const alpha = 0.3 * (1 - iter / 80);
+
+    // Repulsion between all nodes
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        let dx = nodes[j].x - nodes[i].x;
+        let dy = nodes[j].y - nodes[i].y;
+        let dist = Math.sqrt(dx * dx + dy * dy) || 1;
+        const repulse = 2000 / (dist * dist);
+        const fx = (dx / dist) * repulse * alpha;
+        const fy = (dy / dist) * repulse * alpha;
+        nodes[i].x -= fx;
+        nodes[i].y -= fy;
+        nodes[j].x += fx;
+        nodes[j].y += fy;
+      }
+    }
+
+    // Attraction along edges
+    edges.forEach(e => {
+      const a = nodeMap[e.from];
+      const b = nodeMap[e.to];
+      if (!a || !b) return;
+      let dx = b.x - a.x;
+      let dy = b.y - a.y;
+      let dist = Math.sqrt(dx * dx + dy * dy) || 1;
+      const idealDist = 70;
+      const attract = (dist - idealDist) * 0.02 * e.weight * alpha;
+      const fx = (dx / dist) * attract;
+      const fy = (dy / dist) * attract;
+      a.x += fx;
+      a.y += fy;
+      b.x -= fx;
+      b.y -= fy;
+    });
+
+    // Center gravity
+    nodes.forEach(n => {
+      n.x += (cx - n.x) * 0.01 * alpha;
+      n.y += (cy - n.y) * 0.01 * alpha;
+    });
+
+    // Clamp to bounds
+    nodes.forEach(n => {
+      n.x = Math.max(padding, Math.min(w - padding, n.x));
+      n.y = Math.max(padding, Math.min(h - padding, n.y));
+    });
+  }
+
+  return nodes;
+}
+
+function renderGraph() {
+  const w = graphContainer.clientWidth || 260;
+  const h = graphContainer.clientHeight || 400;
+
+  if (rooms.length === 0) {
+    graphSvg.innerHTML = `<text x="${w/2}" y="${h/2}" text-anchor="middle" fill="var(--text-dim)" font-size="11" font-family="var(--font-mono)">No rooms yet</text>`;
+    return;
+  }
+
+  const nodes = layoutNodes();
+  const edges = buildEdges();
+  const nodeMap = {};
+  nodes.forEach(n => nodeMap[n.id] = n);
+
+  let svg = '';
+
+  // Draw edges
+  edges.forEach(e => {
+    const a = nodeMap[e.from];
+    const b = nodeMap[e.to];
+    if (!a || !b) return;
+    const isHighlighted = highlightedRoomId && (e.from === highlightedRoomId || e.to === highlightedRoomId);
+    const stroke = isHighlighted ? 'var(--edge-highlight)' : 'var(--edge-color)';
+    const strokeW = isHighlighted ? 2 : 1;
+    const opacity = isHighlighted ? 1 : 0.6;
+
+    // Curved edges for visual interest
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const offset = 10 * e.weight;
+    const cpx = mx + (-dy / Math.sqrt(dx*dx + dy*dy || 1)) * offset;
+    const cpy = my + (dx / Math.sqrt(dx*dx + dy*dy || 1)) * offset;
+
+    svg += `<path d="M${a.x},${a.y} Q${cpx},${cpy} ${b.x},${b.y}" fill="none" stroke="${stroke}" stroke-width="${strokeW}" opacity="${opacity}"/>`;
+
+    // Edge label (shared tag count)
+    if (isHighlighted && e.tags.length > 0) {
+      svg += `<text x="${cpx}" y="${cpy}" text-anchor="middle" fill="var(--text-dim)" font-size="8" font-family="var(--font-mono)" dy="-3">${e.tags.join(', ')}</text>`;
+    }
+  });
+
+  // Draw nodes
+  nodes.forEach(n => {
+    const room = n.room;
+    const isHighlighted = highlightedRoomId === room.id;
+    const r = isHighlighted ? 10 : 7;
+    const connCount = edges.filter(e => e.from === room.id || e.to === room.id).length;
+
+    // Glow for highlighted
+    if (isHighlighted) {
+      svg += `<circle cx="${n.x}" cy="${n.y}" r="16" fill="${room.color}" opacity="0.12"/>`;
+    }
+
+    // Node circle
+    svg += `<circle cx="${n.x}" cy="${n.y}" r="${r}" fill="${room.color}" stroke="var(--surface)" stroke-width="2" style="cursor:pointer" data-room-id="${room.id}" class="graph-node"/>`;
+
+    // Label
+    const labelY = n.y + r + 12;
+    svg += `<text x="${n.x}" y="${labelY}" text-anchor="middle" fill="var(--text)" font-size="9" font-weight="600" font-family="var(--font-body)" style="pointer-events:none" data-label="${room.id}">${truncateLabel(room.data.title, 14)}</text>`;
+
+    // Connection count badge
+    if (connCount > 0) {
+      svg += `<text x="${n.x + r + 2}" y="${n.y - r + 2}" fill="var(--text-dim)" font-size="8" font-family="var(--font-mono)" style="pointer-events:none">${connCount}</text>`;
+    }
+  });
+
+  graphSvg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  graphSvg.innerHTML = svg;
+
+  // Attach event listeners to nodes
+  graphSvg.querySelectorAll('.graph-node').forEach(circle => {
+    const roomId = circle.getAttribute('data-room-id');
+
+    circle.addEventListener('click', () => {
+      promoteRoom(roomId);
+    });
+
+    circle.addEventListener('mouseenter', (e) => {
+      highlightRoom(roomId);
+      showTooltip(e, roomId);
+    });
+
+    circle.addEventListener('mouseleave', () => {
+      unhighlightRoom();
+      hideTooltip();
+    });
+  });
+}
+
+function truncateLabel(text, max) {
+  return text.length > max ? text.slice(0, max - 1) + '…' : text;
+}
+
+function showTooltip(e, roomId) {
+  const room = rooms.find(r => r.id === roomId);
+  if (!room) return;
+  const edges = buildEdges().filter(ed => ed.from === roomId || ed.to === roomId);
+  const linkedTitles = edges.map(ed => {
+    const otherId = ed.from === roomId ? ed.to : ed.from;
+    const other = rooms.find(r => r.id === otherId);
+    return other ? `${other.data.title} (${ed.tags.join(', ')})` : '';
+  }).filter(Boolean);
+
+  tooltip.querySelector('.tooltip-title').textContent = room.data.title;
+  tooltip.querySelector('.tooltip-links').textContent = linkedTitles.length
+    ? 'Links: ' + linkedTitles.join(' · ')
+    : 'No links yet';
+
+  const rect = graphContainer.getBoundingClientRect();
+  const circle = e.target;
+  const cx = parseFloat(circle.getAttribute('cx'));
+  const cy = parseFloat(circle.getAttribute('cy'));
+  const svgRect = graphSvg.getBoundingClientRect();
+  const scaleX = svgRect.width / (graphContainer.clientWidth || 260);
+  const scaleY = svgRect.height / (graphContainer.clientHeight || 400);
+
+  tooltip.style.left = (cx * scaleX + 14) + 'px';
+  tooltip.style.top = (cy * scaleY - 10) + 'px';
+  tooltip.classList.add('visible');
+}
+
+function hideTooltip() {
+  tooltip.classList.remove('visible');
+}
+
+function highlightRoom(roomId) {
+  highlightedRoomId = roomId;
+  renderGraph();
+  // Highlight matching room card
+  document.querySelectorAll('.mini-room').forEach(el => {
+    el.classList.toggle('highlighted', el.id === `room-${roomId}`);
+  });
+}
+
+function unhighlightRoom() {
+  highlightedRoomId = null;
+  renderGraph();
+  document.querySelectorAll('.mini-room.highlighted').forEach(el => el.classList.remove('highlighted'));
+}
+
+function toggleSidebar() {
+  sidebarEl.classList.toggle('collapsed');
+  const btn = sidebarEl.querySelector('.sidebar-toggle');
+  btn.textContent = sidebarEl.classList.contains('collapsed') ? '▶' : '◀';
+  // Re-render graph after transition
+  setTimeout(renderGraph, 360);
+}
+
+// ===== ROOM STACK (same as v3) =====
+
+function getRowState(rowIndex, totalRows) {
+  const fromBottom = totalRows - 1 - rowIndex;
+  if (fromBottom <= 1) return 'row-full';
+  if (fromBottom === 2) return 'row-mid';
+  return 'row-slim';
+}
+
+function rebuildStack() {
+  const rows = [];
+  for (let i = 0; i < rooms.length; i += roomsPerRow) {
+    rows.push(rooms.slice(i, i + roomsPerRow));
+  }
+
+  stack.innerHTML = '';
+
+  rows.forEach((rowRooms, rowIdx) => {
+    const state = getRowState(rowIdx, rows.length);
+    const rowEl = document.createElement('div');
+    rowEl.className = `room-row ${state}`;
+    rowRooms.forEach(room => {
+      const el = createRoomEl(room, state);
+      rowEl.appendChild(el);
+    });
+    stack.appendChild(rowEl);
+  });
+
+  roomCountEl.textContent = `${rooms.length} room${rooms.length !== 1 ? 's' : ''} · ${Math.ceil(rooms.length / roomsPerRow)} row${Math.ceil(rooms.length / roomsPerRow) !== 1 ? 's' : ''}`;
+
+  // Update graph
+  renderGraph();
+}
+
+function createRoomEl(room, state) {
+  const el = document.createElement('div');
+  el.className = 'mini-room';
+  el.id = `room-${room.id}`;
+
+  const lastMsg = room.data.msgs[room.data.msgs.length - 1];
+  const previewText = lastMsg ? `${lastMsg.sender}: ${lastMsg.text.slice(0, 50)}` : '';
+
+  // Show tag pills in header for full rooms
+  const tagHtml = (room.data.tags || []).map(t =>
+    `<span style="font-size:9px;font-family:var(--font-mono);background:var(--surface2);padding:1px 5px;border-radius:3px;color:var(--text-dim)">${t}</span>`
+  ).join('');
+
+  el.innerHTML = `
+    <div class="room-header">
+      <div class="room-title-area">
+        <div class="room-color-dot" style="background:${room.color}"></div>
+        <div class="room-title">${room.data.title}</div>
+        <span class="room-preview">${previewText}</span>
+      </div>
+      ${room.unread ? `<span class="room-unread">${room.unread}</span>` : ''}
+      <span class="room-meta">${room.data.msgs.length} msg</span>
+      <div class="room-actions">
+        <button class="room-btn" title="Close" onclick="event.stopPropagation(); removeRoom('${room.id}')">×</button>
+      </div>
+    </div>
+    <div class="chat-history" id="history-${room.id}">
+      ${room.data.msgs.map(m => `
+        <div class="msg ${m.type}">
+          <span class="sender">${m.sender}</span>
+          ${m.text}
+        </div>
+      `).join('')}
+    </div>
+    <div class="room-input">
+      <input type="text" placeholder="Reply to ${room.data.title}..." onkeydown="handleInput(event, '${room.id}')">
+    </div>
+  `;
+
+  if (state === 'row-slim' || state === 'row-mid') {
+    el.addEventListener('click', () => promoteRoom(room.id));
+  }
+
+  // Hover sync: highlight graph node when hovering room card
+  el.addEventListener('mouseenter', () => highlightRoom(room.id));
+  el.addEventListener('mouseleave', () => unhighlightRoom());
+
+  return el;
+}
+
+function addRoom(topicData) {
+  const id = 'r-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+  const color = COLORS[rooms.length % COLORS.length];
+  const room = { id, data: { ...topicData, tags: topicData.tags || [] }, color, unread: 0 };
+  rooms.push(room);
+  rebuildStack();
+
+  requestAnimationFrame(() => {
+    const el = document.getElementById(`room-${id}`);
+    if (el) {
+      const hist = el.querySelector('.chat-history');
+      if (hist) hist.scrollTop = hist.scrollHeight;
+    }
+  });
+}
+
+function addRandomRoom() {
+  const topic = TOPICS[topicIndex % TOPICS.length];
+  topicIndex++;
+  addRoom({ ...topic, msgs: [...topic.msgs], tags: [...topic.tags] });
+}
+
+function simulateBurst() {
+  for (let i = 0; i < 3; i++) {
+    setTimeout(() => addRandomRoom(), i * 200);
+  }
+}
+
+function removeRoom(id) {
+  rooms = rooms.filter(r => r.id !== id);
+  rebuildStack();
+}
+
+function promoteRoom(id) {
+  const idx = rooms.findIndex(r => r.id === id);
+  if (idx === -1) return;
+  const [room] = rooms.splice(idx, 1);
+  room.unread = 0;
+  rooms.push(room);
+  rebuildStack();
+}
+
+function handleInput(e, id) {
+  if (e.key !== 'Enter' || !e.target.value.trim()) return;
+  const text = e.target.value.trim();
+  e.target.value = '';
+  const room = rooms.find(r => r.id === id);
+  if (!room) return;
+
+  room.data.msgs.push({ sender: 'You', text, type: 'user' });
+
+  setTimeout(() => {
+    room.data.msgs.push({
+      sender: 'AI',
+      text: `That's a great point about "${text.slice(0, 30)}..." — let me think about that.`,
+      type: 'ai'
+    });
+    rebuildStack();
+    requestAnimationFrame(() => {
+      const hist = document.getElementById(`history-${id}`);
+      if (hist) hist.scrollTop = hist.scrollHeight;
+    });
+  }, 600);
+
+  rebuildStack();
+  requestAnimationFrame(() => {
+    const hist = document.getElementById(`history-${id}`);
+    if (hist) hist.scrollTop = hist.scrollHeight;
+    const input = document.querySelector(`#room-${id} .room-input input`);
+    if (input) input.focus();
+  });
+}
+
+function setCols(val) {
+  const n = parseInt(val);
+  if (isNaN(n) || n < 1 || n > 6) return;
+  roomsPerRow = n;
+  colsLabel.textContent = n;
+  rebuildStack();
+}
+
+// Redraw graph on resize
+window.addEventListener('resize', () => renderGraph());
+
+// Start with the General room (tagged to link with others)
+addRoom({ title: 'General Discussion', tags: ['api', 'devops'], msgs: [
+  { sender: 'Alex', text: 'Should we use REST or GraphQL for the API?', type: 'user' },
+  { sender: 'AI', text: 'GraphQL gives clients fine-grained control. REST is simpler to cache. What are your client types?', type: 'ai' },
+  { sender: 'Sam', text: 'When do we deploy to staging?', type: 'user' },
+  { sender: 'AI', text: 'That\'s a separate track — I\'d suggest we split that into its own room.', type: 'ai' }
+]});
+</script>
+</body>
+</html>
