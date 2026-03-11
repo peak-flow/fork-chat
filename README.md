@@ -20,6 +20,23 @@ Group conversations naturally go off on tangents — someone picks up on a point
 
 The AI acts as a "room manager" — it detects when topics shift, creates new branches, titles them, and participates in all of them simultaneously. No manual thread creation required.
 
+## Screenshots
+
+### Dynamic grid with collapsible sidebar
+Topics split into independent rooms on a dynamic grid. Collapsed rooms sit in the sidebar with notification badges.
+
+![Dynamic grid rooms](add-topics.png)
+
+### Progressive compression
+As new rooms appear, older ones compress to title bars — keeping everything visible without a sidebar.
+
+![Progressive compression](progressive-compression.png)
+
+### Compression with topic graph
+Same compression layout plus a force-directed node graph showing how topics relate to each other.
+
+![Compression with topic graph](progressive-compression-with-nodes.png)
+
 ## Status
 
 Prototyping phase. Exploring layout patterns and interaction models through self-contained HTML prototypes.
